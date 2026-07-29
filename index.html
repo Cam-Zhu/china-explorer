@@ -70,6 +70,7 @@
     font-size:0.72rem;color:var(--muted);margin-bottom:1rem;
   }
   .legend-item{display:flex;align-items:center;gap:0.4rem;}
+  .legend-item svg{display:block;flex:none;}
 
   main{
     display:grid;grid-template-columns: 1fr 320px;gap:1.4rem;align-items:start;
@@ -86,7 +87,7 @@
     text-align:center;font-size:0.66rem;color:var(--muted-dim);margin-top:0.5rem;
     font-family:'JetBrains Mono', monospace;letter-spacing:0.02em;line-height:1.5;
   }
-  svg{display:block;width:100%;height:auto;}
+  #map{display:block;width:100%;height:auto;}
 
   .compass{opacity:0.55;}
   .compass text{font-family:'JetBrains Mono', monospace;font-size:9px;fill:var(--gold);}
@@ -200,8 +201,8 @@
   <div class="legend">
     <div class="legend-item"><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" fill="#8fa398"/></svg> province</div>
     <div class="legend-item"><svg width="12" height="12"><rect x="2" y="2" width="8" height="8" fill="#8fa398"/></svg> municipality</div>
-    <div class="legend-item"><svg width="12" height="12"><polygon points="6,1.5 10.5,10 1.5,10" fill="#8fa398"/></svg> autonomous region</div>
-    <div class="legend-item"><svg width="12" height="12"><circle cx="6" cy="6" r="2.8" fill="#8fa398"/></svg> special admin. region</div>
+    <div class="legend-item"><svg width="12" height="12"><polygon points="6,2.4 10.6,10.2 1.4,10.2" fill="#8fa398"/></svg> autonomous region</div>
+    <div class="legend-item"><svg width="12" height="12"><circle cx="6" cy="6" r="3.3" fill="#8fa398"/></svg> special admin. region</div>
     <div class="legend-item"><svg width="12" height="12"><rect width="12" height="12" fill="#b5402f"/></svg> explored</div>
   </div>
 
@@ -230,7 +231,7 @@
         <span class="eyebrow">Start here</span>
         Click any region on the map. The small mark at its center shows its administrative type — a dot for provinces, a square for municipalities, a triangle for autonomous regions, a tiny dot for the two special administrative regions.
         <br><br>
-        Each stop gives you a capital, a signature dish, a cultural note, and something worth knowing. Mark it explored and a trail traces the order you learned them in.
+        Each stop gives you a capital, a climate note, a signature dish, a cultural note, and something worth knowing. Mark it explored and a trail traces the order you learned them in.
       </div>
       <div id="panel-content" style="display:none;">
         <div class="panel-eyebrow" id="p-type"></div>
@@ -238,6 +239,10 @@
         <div class="zh" id="p-zh"></div>
         <div class="capital" id="p-capital"></div>
 
+        <div class="fact-row">
+          <div class="fact-label">Climate</div>
+          <div class="fact-text" id="p-climate"></div>
+        </div>
         <div class="fact-row">
           <div class="fact-label">Signature dish</div>
           <div class="fact-text" id="p-dish"></div>
@@ -274,7 +279,8 @@ const PROVINCES = [
     "y": 219.1,
     "dish": "Peking duck, roasted for a lacquered, crackling skin.",
     "culture": "Imperial capital for over 800 years — the Forbidden City sat at the center of it all.",
-    "fact": "Its old hutong alleyways once organized entire neighborhoods around shared courtyard homes."
+    "fact": "Its old hutong alleyways once organized entire neighborhoods around shared courtyard homes.",
+    "climate": "Temperate monsoon — cold, dry winters and hot, humid summers."
   },
   {
     "id": "tianjin",
@@ -287,7 +293,8 @@ const PROVINCES = [
     "y": 233.7,
     "dish": "Goubuli baozi — steamed buns famous enough to have their own legend.",
     "culture": "A stronghold of xiangsheng, the fast-talking comic dialogue tradition.",
-    "fact": "Former foreign concessions left it with pockets of European-style architecture downtown."
+    "fact": "Former foreign concessions left it with pockets of European-style architecture downtown.",
+    "climate": "Temperate monsoon, much like Beijing — cold dry winters, hot summers."
   },
   {
     "id": "shanghai",
@@ -296,11 +303,12 @@ const PROVINCES = [
     "type": "municipality",
     "region": "East China",
     "capital": "—",
-    "x": 779.0,
+    "x": 779,
     "y": 365.7,
     "dish": "Xiaolongbao — soup dumplings meant to be eaten in one careful bite.",
     "culture": "The Bund pairs 1930s Art Deco with the ultramodern skyline across the river.",
-    "fact": "It grew into China’s financial center from its 19th-century role as a treaty port."
+    "fact": "It grew into China’s financial center from its 19th-century role as a treaty port.",
+    "climate": "Humid subtropical — mild winters, hot and sticky summers with a monsoon season."
   },
   {
     "id": "chongqing",
@@ -313,7 +321,8 @@ const PROVINCES = [
     "y": 385.1,
     "dish": "Fiery, numbing hotpot — a local point of pride.",
     "culture": "A vertical city stacked across hills where the Yangtze and Jialing rivers meet.",
-    "fact": "It has so many bridges that it’s sometimes called the bridge capital of the world."
+    "fact": "It has so many bridges that it’s sometimes called the bridge capital of the world.",
+    "climate": "Humid subtropical and famously muggy — one of China’s old \"furnace cities\" in summer, mild misty winters."
   },
   {
     "id": "hebei",
@@ -326,7 +335,8 @@ const PROVINCES = [
     "y": 229.6,
     "dish": "Lüròu huǒshāo — shredded donkey meat in a crisp flatbread.",
     "culture": "Wraps entirely around Beijing and Tianjin, with the imperial retreat at Chengde inside it.",
-    "fact": "Shanhaiguan, the \"First Pass Under Heaven,\" is the point where the Great Wall meets the sea."
+    "fact": "Shanhaiguan, the \"First Pass Under Heaven,\" is the point where the Great Wall meets the sea.",
+    "climate": "Temperate monsoon — cold, dry winters and hot, rainy summers."
   },
   {
     "id": "shanxi",
@@ -336,10 +346,11 @@ const PROVINCES = [
     "region": "North China",
     "capital": "Taiyuan",
     "x": 629.8,
-    "y": 262.0,
+    "y": 262,
     "dish": "Daoxiao mian — noodles shaved straight off the dough block into the pot.",
     "culture": "Often called a cradle of Chinese civilization, dense with ancient temples.",
-    "fact": "The Yungang Grottoes hold thousands of carved Buddhist statues dating back 1,500 years."
+    "fact": "The Yungang Grottoes hold thousands of carved Buddhist statues dating back 1,500 years.",
+    "climate": "Temperate continental, semi-arid in places — cold dry winters, warm summers."
   },
   {
     "id": "liaoning",
@@ -352,7 +363,8 @@ const PROVINCES = [
     "y": 201.1,
     "dish": "Guobaorou — crisp pork in a sweet-and-sour glaze.",
     "culture": "Manchu heritage runs deep; Shenyang has its own, smaller Forbidden City.",
-    "fact": "Dalian’s port and seafood scene make it one of the region’s cleanest, most modern cities."
+    "fact": "Dalian’s port and seafood scene make it one of the region’s cleanest, most modern cities.",
+    "climate": "Temperate monsoon — cold winters, warm and humid summers."
   },
   {
     "id": "jilin",
@@ -365,7 +377,8 @@ const PROVINCES = [
     "y": 162.1,
     "dish": "Korean-influenced dishes, thanks to a large ethnic Korean community.",
     "culture": "Home to the Yanbian Korean Autonomous Prefecture near the North Korean border.",
-    "fact": "Changbai Mountain hides a volcanic crater lake shared with North Korea."
+    "fact": "Changbai Mountain hides a volcanic crater lake shared with North Korea.",
+    "climate": "Temperate continental — long cold winters, short warm summers."
   },
   {
     "id": "heilongjiang",
@@ -378,7 +391,8 @@ const PROVINCES = [
     "y": 93.4,
     "dish": "Hearty, warming stews built for brutal winters.",
     "culture": "Harbin still carries Russian architectural fingerprints from its railway-era past.",
-    "fact": "Its annual Ice and Snow Festival fills the city with illuminated ice sculptures each winter."
+    "fact": "Its annual Ice and Snow Festival fills the city with illuminated ice sculptures each winter.",
+    "climate": "Cold temperate to subarctic — China’s harshest winters, brief mild summers."
   },
   {
     "id": "jiangsu",
@@ -391,7 +405,8 @@ const PROVINCES = [
     "y": 337.5,
     "dish": "Yangzhou fried rice and Nanjing salted duck.",
     "culture": "Suzhou’s classical gardens are considered some of the finest in China.",
-    "fact": "Nanjing served as capital during several dynasties and republics across Chinese history."
+    "fact": "Nanjing served as capital during several dynasties and republics across Chinese history.",
+    "climate": "Humid subtropical in the south, cooler temperate north — hot summers, mild-to-cold winters."
   },
   {
     "id": "zhejiang",
@@ -404,7 +419,8 @@ const PROVINCES = [
     "y": 399.2,
     "dish": "Dongpo pork, slow-braised until it falls apart, alongside prized Longjing tea.",
     "culture": "Hangzhou’s West Lake has been inspiring poets and painters for centuries.",
-    "fact": "Water towns like Wuzhen still run on canals rather than streets."
+    "fact": "Water towns like Wuzhen still run on canals rather than streets.",
+    "climate": "Humid subtropical — hot humid summers, mild winters, typhoon-prone coastline."
   },
   {
     "id": "anhui",
@@ -413,11 +429,12 @@ const PROVINCES = [
     "type": "province",
     "region": "East China",
     "capital": "Hefei",
-    "x": 710.0,
+    "x": 710,
     "y": 356.1,
     "dish": "Stinky mandarin fish — fermented, then fried, and far milder than it sounds.",
     "culture": "Huangshan’s pine-and-mist peaks shaped centuries of classical landscape painting.",
-    "fact": "Huizhou merchants once ran one of imperial China’s most influential trading networks."
+    "fact": "Huizhou merchants once ran one of imperial China’s most influential trading networks.",
+    "climate": "Humid subtropical — hot summers, cool winters, a \"plum rain\" wet season in early summer."
   },
   {
     "id": "fujian",
@@ -430,7 +447,8 @@ const PROVINCES = [
     "y": 450.4,
     "dish": "Buddha Jumps Over the Wall — a lavish, slow-simmered banquet soup.",
     "culture": "Massive round earthen tulou buildings once housed entire Hakka clans.",
-    "fact": "It’s the ancestral home for a large share of overseas Chinese communities worldwide."
+    "fact": "It’s the ancestral home for a large share of overseas Chinese communities worldwide.",
+    "climate": "Humid subtropical coastal climate — hot humid summers, mild winters, frequent typhoons."
   },
   {
     "id": "jiangxi",
@@ -443,7 +461,8 @@ const PROVINCES = [
     "y": 425.1,
     "dish": "Bold, chili-forward stir-fries in the same family as Hunanese cooking.",
     "culture": "Jingdezhen has been called the porcelain capital of China for over a thousand years.",
-    "fact": "Lushan’s cool mountain air made it a retreat for scholars, then later, politicians."
+    "fact": "Lushan’s cool mountain air made it a retreat for scholars, then later, politicians.",
+    "climate": "Humid subtropical — hot humid summers, short mild winters."
   },
   {
     "id": "shandong",
@@ -452,11 +471,12 @@ const PROVINCES = [
     "type": "province",
     "region": "East China",
     "capital": "Jinan",
-    "x": 725.0,
-    "y": 282.0,
+    "x": 725,
+    "y": 282,
     "dish": "Braised sea cucumber and scallion pancakes, the roots of Lu cuisine.",
     "culture": "Confucius was born and taught in Qufu, still a pilgrimage site today.",
-    "fact": "Mount Tai is the most revered of China’s Five Great Mountains."
+    "fact": "Mount Tai is the most revered of China’s Five Great Mountains.",
+    "climate": "Temperate monsoon — four distinct seasons, cold dry winters, hot summers."
   },
   {
     "id": "henan",
@@ -469,7 +489,8 @@ const PROVINCES = [
     "y": 322.4,
     "dish": "Hui noodles and slow-stewed mutton.",
     "culture": "Often called a cradle of Chinese civilization, with ancient capitals like Luoyang.",
-    "fact": "The Shaolin Temple, birthplace of Shaolin kung fu, sits on Mount Song."
+    "fact": "The Shaolin Temple, birthplace of Shaolin kung fu, sits on Mount Song.",
+    "climate": "Temperate monsoon in the north easing into subtropical in the south — cold winters, hot summers."
   },
   {
     "id": "hubei",
@@ -479,10 +500,11 @@ const PROVINCES = [
     "region": "Central China",
     "capital": "Wuhan",
     "x": 629.5,
-    "y": 370.0,
+    "y": 370,
     "dish": "Reganmian — hot dry noodles tossed in sesame paste, eaten for breakfast.",
     "culture": "The dramatic Three Gorges carve through the Yangtze here.",
-    "fact": "Wuhan is actually three older cities — Wuchang, Hankou, Hanyang — merged across two rivers."
+    "fact": "Wuhan is actually three older cities — Wuchang, Hankou, Hanyang — merged across two rivers.",
+    "climate": "Humid subtropical — Wuhan is another of the old \"furnace city\" summers, with mild winters."
   },
   {
     "id": "hunan",
@@ -495,7 +517,8 @@ const PROVINCES = [
     "y": 425.2,
     "dish": "Fiery Hunanese cooking, heavy on fresh and pickled chilies.",
     "culture": "Zhangjiajie’s towering sandstone pillars feel otherworldly in person.",
-    "fact": "Those pillars visually inspired the floating Hallelujah Mountains in the film Avatar."
+    "fact": "Those pillars visually inspired the floating Hallelujah Mountains in the film Avatar.",
+    "climate": "Humid subtropical — hot humid summers, cool damp winters."
   },
   {
     "id": "guangdong",
@@ -508,7 +531,8 @@ const PROVINCES = [
     "y": 495.2,
     "dish": "Dim sum, the province’s enduring gift to the rest of the world.",
     "culture": "Canton was one of the only points of contact between China and the West for centuries.",
-    "fact": "Shenzhen went from fishing village to tech megacity in roughly one generation."
+    "fact": "Shenzhen went from fishing village to tech megacity in roughly one generation.",
+    "climate": "Humid subtropical, tropical toward the south — hot humid summers, mild winters, typhoon season."
   },
   {
     "id": "hainan",
@@ -518,10 +542,11 @@ const PROVINCES = [
     "region": "South China",
     "capital": "Haikou",
     "x": 588.5,
-    "y": 563.0,
+    "y": 563,
     "dish": "Wenchang chicken, poached simply to let the meat speak for itself.",
     "culture": "A tropical island province with a laid-back, resort-town feel.",
-    "fact": "It’s China’s smallest and southernmost province, made up entirely of islands."
+    "fact": "It’s China’s smallest and southernmost province, made up entirely of islands.",
+    "climate": "Tropical monsoon — hot and humid nearly year-round, with a summer-to-autumn typhoon season."
   },
   {
     "id": "sichuan",
@@ -530,11 +555,12 @@ const PROVINCES = [
     "type": "province",
     "region": "Southwest China",
     "capital": "Chengdu",
-    "x": 474.0,
+    "x": 474,
     "y": 375.7,
     "dish": "Mapo tofu and hotpot, both built around the tongue-numbing Sichuan peppercorn.",
     "culture": "Chengdu’s panda reserves are the closest most people get to seeing one in the wild.",
-    "fact": "The numbing sensation from Sichuan peppercorn has its own name: má."
+    "fact": "The numbing sensation from Sichuan peppercorn has its own name: má.",
+    "climate": "Humid subtropical in the Chengdu basin, mild and famously overcast; much colder and alpine in the western highlands."
   },
   {
     "id": "guizhou",
@@ -547,7 +573,8 @@ const PROVINCES = [
     "y": 438.2,
     "dish": "Suan tang yu — a tart, fermented sour fish soup.",
     "culture": "Home to many of China’s ethnic minority groups, including the Miao and Dong, with vivid festival traditions.",
-    "fact": "A natural karst depression here cradles FAST, the world’s largest single-dish radio telescope."
+    "fact": "A natural karst depression here cradles FAST, the world’s largest single-dish radio telescope.",
+    "climate": "Humid subtropical highland — mild and cloudy for much of the year, rarely extreme."
   },
   {
     "id": "yunnan",
@@ -560,7 +587,8 @@ const PROVINCES = [
     "y": 468.4,
     "dish": "Guoqiao mixian — \"crossing-the-bridge\" noodles, served with broth still simmering hot.",
     "culture": "China’s most ethnically diverse province, home to 25-plus recognized minority groups.",
-    "fact": "The Stone Forest is a vast karst landscape of naturally sculpted limestone pillars."
+    "fact": "The Stone Forest is a vast karst landscape of naturally sculpted limestone pillars.",
+    "climate": "Highly variable by elevation; Kunming is nicknamed the \"City of Eternal Spring\" for its mild year-round weather."
   },
   {
     "id": "shaanxi",
@@ -570,10 +598,11 @@ const PROVINCES = [
     "region": "Northwest China",
     "capital": "Xi’an",
     "x": 574.3,
-    "y": 301.0,
+    "y": 301,
     "dish": "Biang biang noodles — wide, hand-slapped, named for the sound they make.",
     "culture": "Xi’an served as capital through 13 dynasties, longer than any other Chinese city.",
-    "fact": "The Terracotta Army still guards the tomb of China’s first emperor nearby."
+    "fact": "The Terracotta Army still guards the tomb of China’s first emperor nearby.",
+    "climate": "Temperate monsoon in the north, milder and subtropical toward the south — cold dry winters, hot summers."
   },
   {
     "id": "gansu",
@@ -583,10 +612,11 @@ const PROVINCES = [
     "region": "Northwest China",
     "capital": "Lanzhou",
     "x": 477.4,
-    "y": 260.0,
+    "y": 260,
     "dish": "Lanzhou hand-pulled beef noodles, stretched fresh to order.",
     "culture": "A key corridor of the ancient Silk Road, threading between mountains and desert.",
-    "fact": "The Mogao Caves near Dunhuang preserve Buddhist art spanning nearly a thousand years."
+    "fact": "The Mogao Caves near Dunhuang preserve Buddhist art spanning nearly a thousand years.",
+    "climate": "Arid to semi-arid continental — dry throughout, with big swings between day and night temperatures."
   },
   {
     "id": "qinghai",
@@ -595,11 +625,12 @@ const PROVINCES = [
     "type": "province",
     "region": "Northwest China",
     "capital": "Xining",
-    "x": 366.0,
+    "x": 366,
     "y": 293.1,
     "dish": "Yak meat and dairy, suited to life at high altitude.",
     "culture": "Qinghai Lake is China’s largest saltwater lake, ringed by open grassland.",
-    "fact": "Both the Yangtze and Yellow Rivers rise here, earning it the nickname \"China’s Water Tower.\""
+    "fact": "Both the Yangtze and Yellow Rivers rise here, earning it the nickname \"China’s Water Tower.\"",
+    "climate": "Highland continental climate — cold for most of the year owing to its high plateau elevation."
   },
   {
     "id": "taiwan",
@@ -613,7 +644,8 @@ const PROVINCES = [
     "dish": "Beef noodle soup, plus bubble tea, invented here in the 1980s.",
     "culture": "A layered mix of indigenous Austronesian, Hoklo, Hakka, and other influences.",
     "fact": "Bubble tea’s tapioca pearls have since become a global cafe staple.",
-    "note": "Taiwan has been self-governed since 1949; its political status remains a live, disputed question — noted here for completeness, not to take a side."
+    "note": "Taiwan has been self-governed since 1949; its political status remains a live, disputed question — noted here for completeness, not to take a side.",
+    "climate": "Subtropical to tropical — hot humid summers, mild winters, and a regular typhoon season."
   },
   {
     "id": "innermongolia",
@@ -626,7 +658,8 @@ const PROVINCES = [
     "y": 155.2,
     "dish": "Whole roast lamb and a milkier, saltier take on hotpot.",
     "culture": "Vast grassland steppe with deep-rooted nomadic herding traditions.",
-    "fact": "At over 2,400 km wide, it’s the third-largest province-level division by area."
+    "fact": "At over 2,400 km wide, it’s the third-largest province-level division by area.",
+    "climate": "Continental steppe, semi-arid to arid — harsh cold winters, short warm summers, sharp temperature swings."
   },
   {
     "id": "guangxi",
@@ -635,11 +668,12 @@ const PROVINCES = [
     "type": "region",
     "region": "South China",
     "capital": "Nanning",
-    "x": 573.0,
+    "x": 573,
     "y": 487.1,
     "dish": "Guilin rice noodles, a breakfast staple across the region.",
     "culture": "Home to the Zhuang, China’s largest ethnic minority group.",
-    "fact": "The karst peaks around Guilin and Yangshuo are iconic enough to appear on the 20-yuan note."
+    "fact": "The karst peaks around Guilin and Yangshuo are iconic enough to appear on the 20-yuan note.",
+    "climate": "Humid subtropical — hot humid summers, mild winters."
   },
   {
     "id": "tibet",
@@ -652,7 +686,8 @@ const PROVINCES = [
     "y": 361.6,
     "dish": "Tsampa — roasted barley flour — and salty, buttery po cha tea.",
     "culture": "Tibetan Buddhist tradition centers on Lhasa’s Potala Palace.",
-    "fact": "With an average elevation over 4,000 meters, it’s often called the \"Roof of the World.\""
+    "fact": "With an average elevation over 4,000 meters, it’s often called the \"Roof of the World.\"",
+    "climate": "High-altitude alpine climate — cold, dry, thin air, intense sun, and big swings between day and night."
   },
   {
     "id": "ningxia",
@@ -665,7 +700,8 @@ const PROVINCES = [
     "y": 266.9,
     "dish": "Hand-pulled lamb, alongside wolfberries (goji berries) grown widely here.",
     "culture": "Home to a significant Hui Muslim population.",
-    "fact": "The Xixia Tombs are all that remain of an 11th-to-13th-century kingdom’s royal dead."
+    "fact": "The Xixia Tombs are all that remain of an 11th-to-13th-century kingdom’s royal dead.",
+    "climate": "Semi-arid to arid continental — cold dry winters, hot dry summers."
   },
   {
     "id": "xinjiang",
@@ -678,7 +714,8 @@ const PROVINCES = [
     "y": 203.9,
     "dish": "Lamb skewers and pilaf, reflecting a Central Asian-influenced table.",
     "culture": "A historic Silk Road crossroads and home to the Uyghur ethnic minority.",
-    "fact": "It’s China’s largest province-level division, covering roughly a sixth of the country’s land."
+    "fact": "It’s China’s largest province-level division, covering roughly a sixth of the country’s land.",
+    "climate": "Arid desert continental — some of China’s most extreme swings, from scorching summers to bitter winters."
   },
   {
     "id": "hongkong",
@@ -691,7 +728,8 @@ const PROVINCES = [
     "y": 510.8,
     "dish": "Dim sum, egg tarts, and milk tea poured through a stocking-like filter.",
     "culture": "A former British colony until 1997, blending Cantonese and Western influences.",
-    "fact": "It has more skyscrapers than any other city in the world."
+    "fact": "It has more skyscrapers than any other city in the world.",
+    "climate": "Humid subtropical — hot humid summers, mild winters, typhoon season in between."
   },
   {
     "id": "macau",
@@ -704,7 +742,8 @@ const PROVINCES = [
     "y": 514.5,
     "dish": "Portuguese-style egg tarts, a legacy of colonial-era baking.",
     "culture": "A former Portuguese colony until 1999, still visible in its architecture and street tiles.",
-    "fact": "Its gambling revenue has outpaced Las Vegas’s since the mid-2000s, earning it the nickname \"Asia’s Vegas.\""
+    "fact": "Its gambling revenue has outpaced Las Vegas’s since the mid-2000s, earning it the nickname \"Asia’s Vegas.\"",
+    "climate": "Humid subtropical, much like Hong Kong — hot humid summers, mild winters."
   }
 ];
 
@@ -834,6 +873,7 @@ function selectProvince(id){
   document.getElementById('p-name').textContent = p.en;
   document.getElementById('p-zh').textContent = p.zh;
   document.getElementById('p-capital').innerHTML = p.capital==='—' ? '' : `Capital: <b>${p.capital}</b>`;
+  document.getElementById('p-climate').textContent = p.climate;
   document.getElementById('p-dish').textContent = p.dish;
   document.getElementById('p-culture').textContent = p.culture;
   document.getElementById('p-fact').textContent = p.fact;
