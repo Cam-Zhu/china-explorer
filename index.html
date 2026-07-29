@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>China, Province by Province</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#182420;
+    --sea: #182420;
+    --panel:#233530;
+    --panel-edge: rgba(201,164,76,0.22);
+    --gold:#c9a44c;
+    --gold-soft: rgba(201,164,76,0.35);
+    --gold-dim: rgba(201,164,76,0.12);
+    --seal:#b5402f;
+    --seal-bright:#d9694f;
+    --cream:#ece2cd;
+    --muted:#8fa398;
+    --muted-dim: rgba(143,163,152,0.45);
+    --land: rgba(158,178,167,0.30);
+    --land-stroke: rgba(201,164,76,0.55);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse at 20% -10%, rgba(201,164,76,0.08), transparent 55%),
+      radial-gradient(ellipse at 100% 110%, rgba(181,64,47,0.07), transparent 50%),
+      var(--paper);
+    color:var(--cream);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+  }
+  .app{max-width:1180px;margin:0 auto;padding:2.25rem 1.5rem 3rem;}
+
+  header{
+    display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;align-items:flex-end;
+    border-bottom:1px solid var(--panel-edge);
+    padding-bottom:1.1rem;margin-bottom:1.1rem;
+  }
+  .title-block .eyebrow{
+    font-family:'JetBrains Mono', monospace;font-size:0.68rem;letter-spacing:0.18em;
+    text-transform:uppercase;color:var(--gold);opacity:0.85;margin-bottom:0.4rem;
+  }
+  h1{
+    font-family:'Fraunces', serif;font-weight:600;font-style:normal;
+    font-size:clamp(1.6rem,3.4vw,2.35rem);margin:0;line-height:1.08;color:var(--cream);
+  }
+  h1 em{font-style:italic;color:var(--seal-bright);font-weight:500;}
+  .subtitle{color:var(--muted);font-size:0.92rem;margin-top:0.45rem;max-width:38ch;}
+
+  .progress-block{text-align:right;}
+  .progress-count{
+    font-family:'JetBrains Mono', monospace;font-size:1.6rem;color:var(--gold);line-height:1;
+  }
+  .progress-count span{font-size:0.95rem;color:var(--muted);}
+  .progress-label{font-size:0.72rem;color:var(--muted);letter-spacing:0.04em;margin-top:0.15rem;}
+  .reset-link{
+    display:inline-block;margin-top:0.55rem;font-size:0.72rem;color:var(--muted);
+    background:none;border:none;text-decoration:underline;text-underline-offset:3px;
+    cursor:pointer;font-family:'Inter',sans-serif;padding:0;
+  }
+  .reset-link:hover{color:var(--seal-bright);}
+
+  .legend{
+    display:flex;flex-wrap:wrap;gap:1.1rem;align-items:center;
+    font-size:0.72rem;color:var(--muted);margin-bottom:1rem;
+  }
+  .legend-item{display:flex;align-items:center;gap:0.4rem;}
+
+  main{
+    display:grid;grid-template-columns: 1fr 320px;gap:1.4rem;align-items:start;
+  }
+  @media (max-width:840px){
+    main{grid-template-columns:1fr;}
+  }
+
+  .map-wrap{
+    position:relative;background:var(--panel);border:1px solid var(--panel-edge);
+    border-radius:2px;padding:0.75rem;
+  }
+  .map-caption{
+    text-align:center;font-size:0.66rem;color:var(--muted-dim);margin-top:0.5rem;
+    font-family:'JetBrains Mono', monospace;letter-spacing:0.02em;line-height:1.5;
+  }
+  svg{display:block;width:100%;height:auto;}
+
+  .compass{opacity:0.55;}
+  .compass text{font-family:'JetBrains Mono', monospace;font-size:9px;fill:var(--gold);}
+  .compass path, .compass circle.ring{stroke:var(--gold);fill:none;stroke-width:1;}
+  .compass circle.dot{fill:var(--gold);}
+
+  .journey-trail{
+    fill:none;stroke:var(--gold);stroke-width:1.1;stroke-dasharray:2 4;
+    stroke-linecap:round;opacity:0.6;
+  }
+
+  .province-shape{
+    fill:var(--land);stroke:var(--land-stroke);stroke-width:0.8;
+    cursor:pointer;transition:fill 0.15s ease;
+  }
+  .marker:hover .province-shape, .marker:focus-visible .province-shape{ fill:var(--gold); }
+  .marker.active .province-shape{ fill:var(--gold); }
+  .marker.explored .province-shape{ fill:var(--seal); }
+  .marker{ -webkit-tap-highlight-color: transparent; }
+  .marker:focus{ outline:none; }
+  .marker:focus-visible .province-shape{ stroke:var(--cream); stroke-width:1.4; }
+
+  .type-marker{ pointer-events:none; }
+  .type-marker .shape{
+    fill:var(--cream); opacity:0.55; stroke:var(--paper); stroke-width:0.6;
+    transition:opacity 0.15s ease;
+  }
+  .marker:hover .type-marker .shape, .marker.active .type-marker .shape{ opacity:0.9; }
+
+  .hit-boost{ fill:transparent; }
+
+  @media (prefers-reduced-motion: reduce){
+    .province-shape, .type-marker .shape{ transition:none; }
+  }
+
+  .hover-readout{
+    display:flex;align-items:baseline;gap:0.6rem;
+    border:1px solid var(--panel-edge);border-radius:2px;
+    background:var(--paper);padding:0.5rem 0.75rem;margin-bottom:0.6rem;
+  }
+  .hover-readout .eyebrow{
+    font-family:'JetBrains Mono', monospace;font-size:0.64rem;letter-spacing:0.1em;
+    text-transform:uppercase;color:var(--gold);opacity:0.85;flex:none;
+  }
+  .hover-readout .hover-name{
+    font-family:'Fraunces', serif;font-size:1.02rem;color:var(--cream);
+    line-height:1.2;
+  }
+  .hover-readout .hover-name.empty{ color:var(--muted-dim); font-style:italic; }
+  .hover-readout .hover-zh{ font-size:0.85rem;color:var(--muted); }
+
+  .panel{
+    background:var(--panel);border:1px solid var(--panel-edge);border-radius:2px;
+    padding:1.3rem;min-height:420px;position:sticky;top:1.25rem;
+  }
+  .panel-empty{color:var(--muted);font-size:0.88rem;line-height:1.6;}
+  .panel-empty .eyebrow{
+    font-family:'JetBrains Mono', monospace;font-size:0.66rem;letter-spacing:0.14em;
+    text-transform:uppercase;color:var(--gold);opacity:0.8;display:block;margin-bottom:0.6rem;
+  }
+
+  .panel-eyebrow{
+    font-family:'JetBrains Mono', monospace;font-size:0.66rem;letter-spacing:0.12em;
+    text-transform:uppercase;color:var(--gold);opacity:0.85;
+  }
+  .panel h2{
+    font-family:'Fraunces', serif;font-weight:600;font-size:1.5rem;margin:0.3rem 0 0.1rem;
+    color:var(--cream);line-height:1.1;
+  }
+  .panel .zh{color:var(--muted);font-size:1rem;margin-bottom:0.15rem;}
+  .panel .capital{color:var(--muted);font-size:0.82rem;margin-bottom:0.9rem;}
+  .panel .capital b{color:var(--cream);font-weight:500;}
+
+  .fact-row{margin-bottom:0.85rem;}
+  .fact-label{
+    font-family:'JetBrains Mono', monospace;font-size:0.66rem;letter-spacing:0.08em;
+    text-transform:uppercase;color:var(--seal-bright);margin-bottom:0.2rem;
+  }
+  .fact-text{font-size:0.87rem;line-height:1.5;color:var(--cream);}
+  .fact-note{font-size:0.78rem;line-height:1.5;color:var(--muted);font-style:italic;margin-top:0.9rem;}
+
+  .explore-btn{
+    margin-top:1rem;width:100%;padding:0.65rem 0.8rem;border-radius:2px;
+    border:1px solid var(--gold-soft);background:transparent;color:var(--gold);
+    font-family:'Inter',sans-serif;font-size:0.82rem;font-weight:500;cursor:pointer;
+    transition:background 0.15s ease, color 0.15s ease;
+  }
+  .explore-btn:hover{background:var(--gold-dim);}
+  .explore-btn.done{background:var(--seal);border-color:var(--seal);color:var(--cream);}
+  .explore-btn.done:hover{background:var(--seal-bright);}
+
+  footer{margin-top:1.6rem;font-size:0.7rem;color:var(--muted-dim);text-align:center;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="title-block">
+      <div class="eyebrow">Field companion · culture &amp; cuisine layer</div>
+      <h1>China, province by <em>province</em></h1>
+      <div class="subtitle">A companion to your names-and-locations deck — one fact, one dish, one story per region.</div>
+    </div>
+    <div class="progress-block">
+      <div class="progress-count" id="progress-count">0 <span>/ 34</span></div>
+      <div class="progress-label">EXPLORED</div>
+      <button class="reset-link" id="reset-btn">reset progress</button>
+    </div>
+  </header>
+
+  <div class="legend">
+    <div class="legend-item"><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" fill="#8fa398"/></svg> province</div>
+    <div class="legend-item"><svg width="12" height="12"><rect x="2" y="2" width="8" height="8" fill="#8fa398"/></svg> municipality</div>
+    <div class="legend-item"><svg width="12" height="12"><polygon points="6,1.5 10.5,10 1.5,10" fill="#8fa398"/></svg> autonomous region</div>
+    <div class="legend-item"><svg width="12" height="12"><circle cx="6" cy="6" r="2.8" fill="#8fa398"/></svg> special admin. region</div>
+    <div class="legend-item"><svg width="12" height="12"><rect width="12" height="12" fill="#b5402f"/></svg> explored</div>
+  </div>
+
+  <main>
+    <div class="map-wrap">
+      <div class="hover-readout">
+        <span class="eyebrow">Hovering</span>
+        <span class="hover-name empty" id="hover-name">move over a region</span>
+        <span class="hover-zh" id="hover-zh"></span>
+      </div>
+      <svg viewBox="0 0 1000 580" id="map">
+        <g class="compass" transform="translate(908,64)">
+          <circle class="ring" r="26"/>
+          <circle class="dot" r="1.6"/>
+          <path d="M0,-26 L0,-34 M0,26 L0,34 M-26,0 L-34,0 M26,0 L34,0"/>
+          <text x="0" y="-38" text-anchor="middle">N</text>
+        </g>
+        <polyline id="journey-trail" class="journey-trail" points=""></polyline>
+        <g id="markers"></g>
+      </svg>
+      <div class="map-caption">outlines from public cartographic boundary data, simplified for the browser · distant South China Sea reef claims cropped for framing · Taiwan shown per PRC administrative convention, see note on click</div>
+    </div>
+
+    <div class="panel" id="panel">
+      <div class="panel-empty" id="panel-empty">
+        <span class="eyebrow">Start here</span>
+        Click any region on the map. The small mark at its center shows its administrative type — a dot for provinces, a square for municipalities, a triangle for autonomous regions, a tiny dot for the two special administrative regions.
+        <br><br>
+        Each stop gives you a capital, a signature dish, a cultural note, and something worth knowing. Mark it explored and a trail traces the order you learned them in.
+      </div>
+      <div id="panel-content" style="display:none;">
+        <div class="panel-eyebrow" id="p-type"></div>
+        <h2 id="p-name"></h2>
+        <div class="zh" id="p-zh"></div>
+        <div class="capital" id="p-capital"></div>
+
+        <div class="fact-row">
+          <div class="fact-label">Signature dish</div>
+          <div class="fact-text" id="p-dish"></div>
+        </div>
+        <div class="fact-row">
+          <div class="fact-label">Culture</div>
+          <div class="fact-text" id="p-culture"></div>
+        </div>
+        <div class="fact-row">
+          <div class="fact-label">Good to know</div>
+          <div class="fact-text" id="p-fact"></div>
+        </div>
+        <div class="fact-note" id="p-note" style="display:none;"></div>
+
+        <button class="explore-btn" id="explore-btn">Mark as explored</button>
+      </div>
+    </div>
+  </main>
+
+  <footer>Facts are general-knowledge highlights, not exhaustive — treat them as conversation starters, not the last word.</footer>
+</div>
+
+
+<script>
+const PROVINCES = [
+  {
+    "id": "beijing",
+    "en": "Beijing",
+    "zh": "北京",
+    "type": "municipality",
+    "region": "North China",
+    "capital": "—",
+    "x": 696.8,
+    "y": 219.1,
+    "dish": "Peking duck, roasted for a lacquered, crackling skin.",
+    "culture": "Imperial capital for over 800 years — the Forbidden City sat at the center of it all.",
+    "fact": "Its old hutong alleyways once organized entire neighborhoods around shared courtyard homes."
+  },
+  {
+    "id": "tianjin",
+    "en": "Tianjin",
+    "zh": "天津",
+    "type": "municipality",
+    "region": "North China",
+    "capital": "—",
+    "x": 711.7,
+    "y": 233.7,
+    "dish": "Goubuli baozi — steamed buns famous enough to have their own legend.",
+    "culture": "A stronghold of xiangsheng, the fast-talking comic dialogue tradition.",
+    "fact": "Former foreign concessions left it with pockets of European-style architecture downtown."
+  },
+  {
+    "id": "shanghai",
+    "en": "Shanghai",
+    "zh": "上海",
+    "type": "municipality",
+    "region": "East China",
+    "capital": "—",
+    "x": 779.0,
+    "y": 365.7,
+    "dish": "Xiaolongbao — soup dumplings meant to be eaten in one careful bite.",
+    "culture": "The Bund pairs 1930s Art Deco with the ultramodern skyline across the river.",
+    "fact": "It grew into China’s financial center from its 19th-century role as a treaty port."
+  },
+  {
+    "id": "chongqing",
+    "en": "Chongqing",
+    "zh": "重庆",
+    "type": "municipality",
+    "region": "Southwest China",
+    "capital": "—",
+    "x": 558.1,
+    "y": 385.1,
+    "dish": "Fiery, numbing hotpot — a local point of pride.",
+    "culture": "A vertical city stacked across hills where the Yangtze and Jialing rivers meet.",
+    "fact": "It has so many bridges that it’s sometimes called the bridge capital of the world."
+  },
+  {
+    "id": "hebei",
+    "en": "Hebei",
+    "zh": "河北",
+    "type": "province",
+    "region": "North China",
+    "capital": "Shijiazhuang",
+    "x": 692.3,
+    "y": 229.6,
+    "dish": "Lüròu huǒshāo — shredded donkey meat in a crisp flatbread.",
+    "culture": "Wraps entirely around Beijing and Tianjin, with the imperial retreat at Chengde inside it.",
+    "fact": "Shanhaiguan, the \"First Pass Under Heaven,\" is the point where the Great Wall meets the sea."
+  },
+  {
+    "id": "shanxi",
+    "en": "Shanxi",
+    "zh": "山西",
+    "type": "province",
+    "region": "North China",
+    "capital": "Taiyuan",
+    "x": 629.8,
+    "y": 262.0,
+    "dish": "Daoxiao mian — noodles shaved straight off the dough block into the pot.",
+    "culture": "Often called a cradle of Chinese civilization, dense with ancient temples.",
+    "fact": "The Yungang Grottoes hold thousands of carved Buddhist statues dating back 1,500 years."
+  },
+  {
+    "id": "liaoning",
+    "en": "Liaoning",
+    "zh": "辽宁",
+    "type": "province",
+    "region": "Northeast China",
+    "capital": "Shenyang",
+    "x": 797.3,
+    "y": 201.1,
+    "dish": "Guobaorou — crisp pork in a sweet-and-sour glaze.",
+    "culture": "Manchu heritage runs deep; Shenyang has its own, smaller Forbidden City.",
+    "fact": "Dalian’s port and seafood scene make it one of the region’s cleanest, most modern cities."
+  },
+  {
+    "id": "jilin",
+    "en": "Jilin",
+    "zh": "吉林",
+    "type": "province",
+    "region": "Northeast China",
+    "capital": "Changchun",
+    "x": 855.5,
+    "y": 162.1,
+    "dish": "Korean-influenced dishes, thanks to a large ethnic Korean community.",
+    "culture": "Home to the Yanbian Korean Autonomous Prefecture near the North Korean border.",
+    "fact": "Changbai Mountain hides a volcanic crater lake shared with North Korea."
+  },
+  {
+    "id": "heilongjiang",
+    "en": "Heilongjiang",
+    "zh": "黑龙江",
+    "type": "province",
+    "region": "Northeast China",
+    "capital": "Harbin",
+    "x": 881.1,
+    "y": 93.4,
+    "dish": "Hearty, warming stews built for brutal winters.",
+    "culture": "Harbin still carries Russian architectural fingerprints from its railway-era past.",
+    "fact": "Its annual Ice and Snow Festival fills the city with illuminated ice sculptures each winter."
+  },
+  {
+    "id": "jiangsu",
+    "en": "Jiangsu",
+    "zh": "江苏",
+    "type": "province",
+    "region": "East China",
+    "capital": "Nanjing",
+    "x": 746.5,
+    "y": 337.5,
+    "dish": "Yangzhou fried rice and Nanjing salted duck.",
+    "culture": "Suzhou’s classical gardens are considered some of the finest in China.",
+    "fact": "Nanjing served as capital during several dynasties and republics across Chinese history."
+  },
+  {
+    "id": "zhejiang",
+    "en": "Zhejiang",
+    "zh": "浙江",
+    "type": "province",
+    "region": "East China",
+    "capital": "Hangzhou",
+    "x": 756.8,
+    "y": 399.2,
+    "dish": "Dongpo pork, slow-braised until it falls apart, alongside prized Longjing tea.",
+    "culture": "Hangzhou’s West Lake has been inspiring poets and painters for centuries.",
+    "fact": "Water towns like Wuzhen still run on canals rather than streets."
+  },
+  {
+    "id": "anhui",
+    "en": "Anhui",
+    "zh": "安徽",
+    "type": "province",
+    "region": "East China",
+    "capital": "Hefei",
+    "x": 710.0,
+    "y": 356.1,
+    "dish": "Stinky mandarin fish — fermented, then fried, and far milder than it sounds.",
+    "culture": "Huangshan’s pine-and-mist peaks shaped centuries of classical landscape painting.",
+    "fact": "Huizhou merchants once ran one of imperial China’s most influential trading networks."
+  },
+  {
+    "id": "fujian",
+    "en": "Fujian",
+    "zh": "福建",
+    "type": "province",
+    "region": "Southeast China",
+    "capital": "Fuzhou",
+    "x": 722.4,
+    "y": 450.4,
+    "dish": "Buddha Jumps Over the Wall — a lavish, slow-simmered banquet soup.",
+    "culture": "Massive round earthen tulou buildings once housed entire Hakka clans.",
+    "fact": "It’s the ancestral home for a large share of overseas Chinese communities worldwide."
+  },
+  {
+    "id": "jiangxi",
+    "en": "Jiangxi",
+    "zh": "江西",
+    "type": "province",
+    "region": "East China",
+    "capital": "Nanchang",
+    "x": 685.5,
+    "y": 425.1,
+    "dish": "Bold, chili-forward stir-fries in the same family as Hunanese cooking.",
+    "culture": "Jingdezhen has been called the porcelain capital of China for over a thousand years.",
+    "fact": "Lushan’s cool mountain air made it a retreat for scholars, then later, politicians."
+  },
+  {
+    "id": "shandong",
+    "en": "Shandong",
+    "zh": "山东",
+    "type": "province",
+    "region": "East China",
+    "capital": "Jinan",
+    "x": 725.0,
+    "y": 282.0,
+    "dish": "Braised sea cucumber and scallion pancakes, the roots of Lu cuisine.",
+    "culture": "Confucius was born and taught in Qufu, still a pilgrimage site today.",
+    "fact": "Mount Tai is the most revered of China’s Five Great Mountains."
+  },
+  {
+    "id": "henan",
+    "en": "Henan",
+    "zh": "河南",
+    "type": "province",
+    "region": "Central China",
+    "capital": "Zhengzhou",
+    "x": 651.3,
+    "y": 322.4,
+    "dish": "Hui noodles and slow-stewed mutton.",
+    "culture": "Often called a cradle of Chinese civilization, with ancient capitals like Luoyang.",
+    "fact": "The Shaolin Temple, birthplace of Shaolin kung fu, sits on Mount Song."
+  },
+  {
+    "id": "hubei",
+    "en": "Hubei",
+    "zh": "湖北",
+    "type": "province",
+    "region": "Central China",
+    "capital": "Wuhan",
+    "x": 629.5,
+    "y": 370.0,
+    "dish": "Reganmian — hot dry noodles tossed in sesame paste, eaten for breakfast.",
+    "culture": "The dramatic Three Gorges carve through the Yangtze here.",
+    "fact": "Wuhan is actually three older cities — Wuchang, Hankou, Hanyang — merged across two rivers."
+  },
+  {
+    "id": "hunan",
+    "en": "Hunan",
+    "zh": "湖南",
+    "type": "province",
+    "region": "Central China",
+    "capital": "Changsha",
+    "x": 620.4,
+    "y": 425.2,
+    "dish": "Fiery Hunanese cooking, heavy on fresh and pickled chilies.",
+    "culture": "Zhangjiajie’s towering sandstone pillars feel otherworldly in person.",
+    "fact": "Those pillars visually inspired the floating Hallelujah Mountains in the film Avatar."
+  },
+  {
+    "id": "guangdong",
+    "en": "Guangdong",
+    "zh": "广东",
+    "type": "province",
+    "region": "South China",
+    "capital": "Guangzhou",
+    "x": 648.3,
+    "y": 495.2,
+    "dish": "Dim sum, the province’s enduring gift to the rest of the world.",
+    "culture": "Canton was one of the only points of contact between China and the West for centuries.",
+    "fact": "Shenzhen went from fishing village to tech megacity in roughly one generation."
+  },
+  {
+    "id": "hainan",
+    "en": "Hainan",
+    "zh": "海南",
+    "type": "province",
+    "region": "South China",
+    "capital": "Haikou",
+    "x": 588.5,
+    "y": 563.0,
+    "dish": "Wenchang chicken, poached simply to let the meat speak for itself.",
+    "culture": "A tropical island province with a laid-back, resort-town feel.",
+    "fact": "It’s China’s smallest and southernmost province, made up entirely of islands."
+  },
+  {
+    "id": "sichuan",
+    "en": "Sichuan",
+    "zh": "四川",
+    "type": "province",
+    "region": "Southwest China",
+    "capital": "Chengdu",
+    "x": 474.0,
+    "y": 375.7,
+    "dish": "Mapo tofu and hotpot, both built around the tongue-numbing Sichuan peppercorn.",
+    "culture": "Chengdu’s panda reserves are the closest most people get to seeing one in the wild.",
+    "fact": "The numbing sensation from Sichuan peppercorn has its own name: má."
+  },
+  {
+    "id": "guizhou",
+    "en": "Guizhou",
+    "zh": "贵州",
+    "type": "province",
+    "region": "Southwest China",
+    "capital": "Guiyang",
+    "x": 541.9,
+    "y": 438.2,
+    "dish": "Suan tang yu — a tart, fermented sour fish soup.",
+    "culture": "Home to many of China’s ethnic minority groups, including the Miao and Dong, with vivid festival traditions.",
+    "fact": "A natural karst depression here cradles FAST, the world’s largest single-dish radio telescope."
+  },
+  {
+    "id": "yunnan",
+    "en": "Yunnan",
+    "zh": "云南",
+    "type": "province",
+    "region": "Southwest China",
+    "capital": "Kunming",
+    "x": 454.4,
+    "y": 468.4,
+    "dish": "Guoqiao mixian — \"crossing-the-bridge\" noodles, served with broth still simmering hot.",
+    "culture": "China’s most ethnically diverse province, home to 25-plus recognized minority groups.",
+    "fact": "The Stone Forest is a vast karst landscape of naturally sculpted limestone pillars."
+  },
+  {
+    "id": "shaanxi",
+    "en": "Shaanxi",
+    "zh": "陕西",
+    "type": "province",
+    "region": "Northwest China",
+    "capital": "Xi’an",
+    "x": 574.3,
+    "y": 301.0,
+    "dish": "Biang biang noodles — wide, hand-slapped, named for the sound they make.",
+    "culture": "Xi’an served as capital through 13 dynasties, longer than any other Chinese city.",
+    "fact": "The Terracotta Army still guards the tomb of China’s first emperor nearby."
+  },
+  {
+    "id": "gansu",
+    "en": "Gansu",
+    "zh": "甘肃",
+    "type": "province",
+    "region": "Northwest China",
+    "capital": "Lanzhou",
+    "x": 477.4,
+    "y": 260.0,
+    "dish": "Lanzhou hand-pulled beef noodles, stretched fresh to order.",
+    "culture": "A key corridor of the ancient Silk Road, threading between mountains and desert.",
+    "fact": "The Mogao Caves near Dunhuang preserve Buddhist art spanning nearly a thousand years."
+  },
+  {
+    "id": "qinghai",
+    "en": "Qinghai",
+    "zh": "青海",
+    "type": "province",
+    "region": "Northwest China",
+    "capital": "Xining",
+    "x": 366.0,
+    "y": 293.1,
+    "dish": "Yak meat and dairy, suited to life at high altitude.",
+    "culture": "Qinghai Lake is China’s largest saltwater lake, ringed by open grassland.",
+    "fact": "Both the Yangtze and Yellow Rivers rise here, earning it the nickname \"China’s Water Tower.\""
+  },
+  {
+    "id": "taiwan",
+    "en": "Taiwan",
+    "zh": "台湾",
+    "type": "province",
+    "region": "Southeast China",
+    "capital": "Taipei",
+    "x": 770.8,
+    "y": 488.4,
+    "dish": "Beef noodle soup, plus bubble tea, invented here in the 1980s.",
+    "culture": "A layered mix of indigenous Austronesian, Hoklo, Hakka, and other influences.",
+    "fact": "Bubble tea’s tapioca pearls have since become a global cafe staple.",
+    "note": "Taiwan has been self-governed since 1949; its political status remains a live, disputed question — noted here for completeness, not to take a side."
+  },
+  {
+    "id": "innermongolia",
+    "en": "Inner Mongolia",
+    "zh": "内蒙古",
+    "type": "region",
+    "region": "North China",
+    "capital": "Hohhot",
+    "x": 656.3,
+    "y": 155.2,
+    "dish": "Whole roast lamb and a milkier, saltier take on hotpot.",
+    "culture": "Vast grassland steppe with deep-rooted nomadic herding traditions.",
+    "fact": "At over 2,400 km wide, it’s the third-largest province-level division by area."
+  },
+  {
+    "id": "guangxi",
+    "en": "Guangxi",
+    "zh": "广西",
+    "type": "region",
+    "region": "South China",
+    "capital": "Nanning",
+    "x": 573.0,
+    "y": 487.1,
+    "dish": "Guilin rice noodles, a breakfast staple across the region.",
+    "culture": "Home to the Zhuang, China’s largest ethnic minority group.",
+    "fact": "The karst peaks around Guilin and Yangshuo are iconic enough to appear on the 20-yuan note."
+  },
+  {
+    "id": "tibet",
+    "en": "Tibet (Xizang)",
+    "zh": "西藏",
+    "type": "region",
+    "region": "Southwest China",
+    "capital": "Lhasa",
+    "x": 242.6,
+    "y": 361.6,
+    "dish": "Tsampa — roasted barley flour — and salty, buttery po cha tea.",
+    "culture": "Tibetan Buddhist tradition centers on Lhasa’s Potala Palace.",
+    "fact": "With an average elevation over 4,000 meters, it’s often called the \"Roof of the World.\""
+  },
+  {
+    "id": "ningxia",
+    "en": "Ningxia",
+    "zh": "宁夏",
+    "type": "region",
+    "region": "Northwest China",
+    "capital": "Yinchuan",
+    "x": 530.3,
+    "y": 266.9,
+    "dish": "Hand-pulled lamb, alongside wolfberries (goji berries) grown widely here.",
+    "culture": "Home to a significant Hui Muslim population.",
+    "fact": "The Xixia Tombs are all that remain of an 11th-to-13th-century kingdom’s royal dead."
+  },
+  {
+    "id": "xinjiang",
+    "en": "Xinjiang",
+    "zh": "新疆",
+    "type": "region",
+    "region": "Northwest China",
+    "capital": "Ürümqi",
+    "x": 189.8,
+    "y": 203.9,
+    "dish": "Lamb skewers and pilaf, reflecting a Central Asian-influenced table.",
+    "culture": "A historic Silk Road crossroads and home to the Uyghur ethnic minority.",
+    "fact": "It’s China’s largest province-level division, covering roughly a sixth of the country’s land."
+  },
+  {
+    "id": "hongkong",
+    "en": "Hong Kong",
+    "zh": "香港",
+    "type": "sar",
+    "region": "South China",
+    "capital": "—",
+    "x": 659.7,
+    "y": 510.8,
+    "dish": "Dim sum, egg tarts, and milk tea poured through a stocking-like filter.",
+    "culture": "A former British colony until 1997, blending Cantonese and Western influences.",
+    "fact": "It has more skyscrapers than any other city in the world."
+  },
+  {
+    "id": "macau",
+    "en": "Macau",
+    "zh": "澳门",
+    "type": "sar",
+    "region": "South China",
+    "capital": "—",
+    "x": 650.4,
+    "y": 514.5,
+    "dish": "Portuguese-style egg tarts, a legacy of colonial-era baking.",
+    "culture": "A former Portuguese colony until 1999, still visible in its architecture and street tiles.",
+    "fact": "Its gambling revenue has outpaced Las Vegas’s since the mid-2000s, earning it the nickname \"Asia’s Vegas.\""
+  }
+];
+
+const PATHS = {
+  "beijing": "M712.5,218.5 L709.9,216.2 L710.4,215.0 L709.6,214.0 L711.2,212.8 L713.0,212.9 L713.5,211.5 L714.5,211.4 L705.7,210.6 L701.5,207.3 L701.2,205.1 L700.2,204.8 L699.7,206.2 L697.4,206.2 L697.7,207.5 L695.4,207.1 L697.3,209.7 L694.0,209.2 L691.9,211.9 L689.9,212.7 L688.5,212.1 L685.9,213.4 L686.2,214.9 L688.6,216.4 L689.4,217.9 L687.5,219.8 L686.2,219.4 L681.1,221.7 L680.6,222.9 L683.0,225.3 L680.7,225.9 L681.7,226.6 L682.1,228.8 L684.6,228.6 L686.1,230.2 L687.0,230.2 L688.5,228.7 L689.3,229.4 L689.6,228.9 L693.0,228.9 L695.4,231.1 L697.3,231.2 L696.5,230.0 L697.2,230.2 L699.2,228.4 L702.6,228.9 L704.7,227.5 L705.0,224.9 L702.7,224.1 L702.6,221.6 L709.4,221.1 L711.9,219.9 L712.5,218.5 Z",
+  "tianjin": "M719.7,235.8 L723.5,234.4 L722.0,233.5 L719.2,232.7 L720.2,232.3 L721.3,229.1 L718.7,228.8 L717.7,229.8 L716.6,228.9 L716.7,227.1 L715.1,226.1 L714.4,223.7 L714.9,222.4 L718.9,222.7 L719.1,222.0 L718.3,221.9 L718.8,221.2 L716.7,220.6 L715.4,218.5 L712.9,218.1 L711.9,219.9 L709.1,221.2 L708.6,223.9 L710.4,224.8 L708.7,225.2 L709.5,226.1 L708.7,226.5 L709.0,228.2 L705.8,228.2 L704.9,227.0 L703.2,228.5 L702.8,230.9 L704.0,231.6 L703.2,232.5 L704.3,233.0 L703.9,235.1 L705.0,236.6 L704.1,237.7 L702.2,237.8 L701.5,239.7 L702.1,242.6 L704.1,242.9 L704.2,243.8 L706.9,243.4 L707.8,245.4 L709.8,244.4 L710.3,245.9 L716.1,244.8 L715.7,243.9 L718.0,243.5 L717.5,242.5 L716.2,243.2 L715.8,242.2 L716.3,241.2 L718.1,241.4 L717.5,240.7 L718.5,240.6 L717.4,240.2 L719.9,240.8 L720.2,239.9 L718.3,239.2 L720.6,239.5 L718.1,238.9 L719.1,239.0 L718.9,237.8 L719.8,239.0 L719.4,237.6 L718.1,237.1 L719.6,237.4 L720.0,236.9 L719.1,236.4 L719.7,235.8 Z",
+  "hebei": "M742.6,200.7 L736.6,200.8 L735.7,199.7 L734.5,200.5 L731.0,200.0 L728.5,200.7 L728.3,198.9 L726.8,198.2 L727.6,196.6 L726.3,196.4 L724.6,193.8 L724.8,192.8 L726.2,192.5 L726.9,193.4 L728.0,191.9 L726.8,190.7 L727.5,189.7 L726.3,189.3 L727.2,188.5 L726.4,187.9 L725.6,188.9 L724.4,188.9 L725.0,188.0 L723.9,187.7 L724.3,186.7 L722.0,185.4 L723.4,184.8 L722.6,183.8 L722.9,183.2 L720.4,181.2 L719.2,179.3 L713.9,179.6 L712.6,180.7 L712.5,181.9 L707.8,181.5 L704.6,183.1 L704.9,186.3 L702.7,186.0 L704.4,187.7 L704.3,189.2 L702.8,189.9 L699.5,190.7 L698.0,189.7 L696.5,190.3 L696.7,189.5 L695.4,189.3 L693.2,191.7 L692.0,191.6 L691.6,193.1 L690.2,193.1 L688.7,190.3 L687.2,190.5 L678.8,194.3 L679.7,196.1 L671.5,196.0 L672.2,194.7 L671.6,192.5 L672.7,192.0 L671.5,187.8 L670.9,187.0 L665.8,187.5 L665.0,188.8 L665.8,189.9 L663.2,190.3 L660.8,192.8 L661.6,195.5 L661.2,197.4 L658.1,197.1 L655.4,199.1 L656.6,199.4 L655.9,200.8 L657.7,202.0 L657.5,202.8 L654.6,204.3 L658.4,207.1 L658.4,208.9 L662.1,212.5 L662.4,216.1 L666.1,216.6 L664.9,218.0 L658.6,219.2 L659.0,221.0 L658.2,221.3 L657.1,220.4 L656.0,222.0 L658.0,222.4 L658.2,223.6 L661.0,223.6 L661.0,224.5 L663.9,224.4 L664.0,228.0 L666.7,229.2 L664.4,233.9 L665.1,235.4 L663.7,235.7 L663.1,237.3 L659.5,237.8 L657.8,236.5 L653.8,238.7 L653.8,240.4 L655.1,241.5 L654.7,242.5 L652.8,243.3 L652.6,244.3 L651.3,244.3 L650.3,245.9 L650.8,247.4 L649.7,248.8 L650.4,249.4 L650.1,250.7 L654.8,252.3 L654.4,253.2 L655.5,254.0 L655.3,254.9 L657.1,257.0 L656.9,257.8 L658.2,258.5 L657.3,259.6 L659.7,260.3 L657.7,264.5 L653.8,268.8 L653.6,272.1 L654.2,273.3 L653.3,273.8 L652.5,273.3 L652.2,274.7 L648.7,276.0 L649.6,276.3 L649.1,277.3 L650.8,278.5 L650.1,279.0 L650.8,280.2 L654.4,282.3 L655.6,281.9 L656.0,282.6 L656.7,281.8 L657.4,282.6 L657.1,281.9 L657.9,281.9 L658.5,283.2 L663.1,283.5 L667.1,285.7 L671.7,285.3 L672.4,286.7 L673.6,286.7 L674.7,284.8 L676.1,284.3 L677.8,284.6 L679.3,286.3 L681.6,285.1 L681.3,283.3 L680.4,282.4 L679.5,282.6 L679.3,281.2 L678.5,280.9 L678.3,279.7 L679.3,277.7 L681.5,275.3 L684.8,274.4 L689.5,267.4 L689.6,265.8 L693.8,265.4 L694.5,264.7 L693.6,263.5 L694.5,263.6 L694.7,262.3 L695.4,261.9 L697.1,263.6 L702.9,257.5 L713.3,257.4 L715.4,253.9 L718.0,253.4 L720.8,249.7 L720.3,249.6 L722.8,248.5 L718.6,249.5 L715.8,244.9 L710.3,245.9 L709.8,244.4 L707.8,245.4 L706.9,243.4 L704.2,243.8 L704.1,242.9 L702.1,242.6 L701.5,239.7 L702.2,237.8 L704.1,237.7 L705.0,236.6 L703.9,235.1 L704.3,233.0 L703.2,232.5 L704.0,231.6 L702.8,230.9 L703.2,228.5 L699.2,228.4 L697.2,230.2 L696.5,230.0 L697.1,231.3 L694.2,230.4 L693.2,228.9 L689.6,228.9 L689.3,229.4 L688.5,228.7 L686.5,230.2 L684.6,228.6 L682.1,228.8 L681.7,226.6 L680.7,225.9 L683.0,225.3 L680.6,222.9 L681.1,221.7 L686.2,219.4 L687.5,219.8 L689.4,217.9 L688.6,216.4 L686.2,214.9 L685.9,213.4 L688.5,212.1 L689.9,212.7 L691.9,211.9 L694.0,209.2 L697.3,209.7 L695.4,207.1 L697.7,207.5 L697.4,206.2 L699.7,206.2 L700.2,204.8 L701.2,205.1 L701.5,207.3 L705.7,210.6 L714.2,211.2 L713.0,212.9 L711.2,212.8 L709.6,214.0 L710.4,215.0 L709.9,216.2 L711.9,218.4 L715.4,218.5 L716.7,220.6 L718.8,221.2 L718.3,221.9 L719.1,222.0 L718.9,222.7 L715.1,222.2 L714.5,223.3 L715.1,226.1 L717.1,227.7 L716.6,228.9 L717.7,229.8 L718.7,228.8 L721.3,229.1 L720.2,232.3 L719.2,232.7 L723.5,234.4 L722.9,235.3 L724.7,235.5 L726.0,237.4 L728.6,238.2 L729.1,239.1 L729.3,238.1 L730.3,237.8 L729.3,238.4 L729.3,239.2 L729.9,239.4 L730.0,238.2 L730.9,239.9 L733.0,237.8 L732.5,237.5 L731.8,238.7 L730.3,237.7 L730.3,237.1 L731.9,236.7 L731.2,236.1 L738.0,235.7 L737.1,236.6 L739.3,235.5 L741.8,232.6 L742.8,232.6 L743.7,231.6 L742.9,230.2 L744.6,226.4 L747.4,225.2 L747.8,223.8 L752.0,222.5 L752.8,222.9 L752.6,221.7 L750.6,220.5 L750.7,218.8 L748.9,218.5 L749.3,217.7 L748.1,216.0 L747.9,213.5 L742.9,213.4 L742.4,212.3 L741.2,212.3 L741.6,211.0 L739.6,211.3 L736.2,209.1 L737.1,206.5 L739.0,206.0 L737.7,205.0 L739.9,204.6 L740.0,203.6 L741.9,202.7 L741.4,202.3 L742.6,200.7 Z M709.6,220.9 L706.5,221.7 L702.6,221.6 L702.7,224.1 L705.0,224.9 L704.5,227.3 L705.4,227.0 L705.8,228.2 L709.0,228.2 L708.7,226.5 L709.5,226.1 L708.7,225.2 L710.4,224.8 L708.5,223.5 L709.6,220.9 Z M735.7,236.3 L736.2,236.2 L736.1,236.1 L735.7,236.3 Z M736.6,236.5 L736.3,236.6 L736.5,236.8 L736.6,236.5 Z",
+  "shanxi": "M653.3,281.9 L652.8,280.8 L650.8,280.2 L650.1,279.0 L650.8,278.5 L649.1,277.3 L649.6,276.3 L648.7,276.0 L652.2,274.7 L652.5,273.3 L653.3,273.8 L654.2,273.3 L653.6,272.1 L653.8,268.8 L657.7,264.5 L659.7,260.3 L657.3,259.6 L658.2,258.5 L656.9,257.8 L657.1,257.0 L655.3,254.9 L655.5,254.0 L654.4,253.2 L654.8,252.3 L650.1,250.7 L650.4,249.4 L649.7,248.8 L650.8,247.4 L650.3,245.9 L651.3,244.3 L652.6,244.3 L652.8,243.3 L654.7,242.5 L655.1,241.5 L653.8,240.4 L653.8,238.7 L657.8,236.5 L659.5,237.8 L663.1,237.3 L663.7,235.7 L665.1,235.4 L664.4,233.9 L666.7,229.2 L664.0,228.0 L663.9,224.4 L661.0,224.5 L661.0,223.6 L658.2,223.6 L658.0,222.4 L656.0,222.0 L657.1,220.4 L658.2,221.3 L659.0,221.0 L658.6,219.2 L664.9,218.0 L666.0,217.0 L665.8,216.3 L662.4,216.1 L662.1,212.5 L661.1,212.2 L659.6,210.0 L658.5,210.4 L658.7,213.3 L655.4,214.8 L654.1,213.7 L649.9,216.7 L646.4,217.0 L645.4,215.4 L639.6,216.8 L638.8,218.9 L637.1,219.5 L632.5,217.3 L630.0,218.0 L624.6,225.5 L623.9,228.6 L621.4,229.0 L616.8,227.8 L615.9,228.1 L615.8,230.3 L614.6,231.5 L611.6,231.7 L610.6,232.5 L612.8,233.7 L611.0,237.6 L608.5,239.0 L608.9,241.3 L606.8,244.7 L607.5,245.5 L606.8,247.4 L605.2,247.7 L604.8,248.9 L602.0,250.0 L601.7,251.5 L600.8,251.9 L601.0,255.7 L604.8,258.9 L604.0,259.7 L605.5,260.5 L605.0,260.9 L605.5,262.2 L604.7,263.9 L603.0,264.3 L602.9,265.4 L603.9,265.7 L603.7,266.7 L599.3,270.8 L599.8,271.2 L598.7,271.0 L599.5,272.1 L598.8,275.0 L599.9,275.8 L598.9,276.5 L600.7,279.0 L599.8,285.5 L602.5,294.5 L599.4,298.4 L598.0,303.3 L596.4,305.2 L596.4,309.7 L599.1,310.8 L603.3,310.8 L604.8,309.8 L606.0,310.4 L607.5,308.6 L608.3,309.0 L611.3,307.2 L618.0,306.7 L619.8,304.9 L619.6,304.3 L622.0,303.0 L625.9,303.4 L626.0,299.5 L634.1,300.6 L635.3,300.3 L635.3,299.7 L636.6,301.0 L641.0,299.4 L641.2,298.2 L643.3,298.7 L644.3,296.8 L646.2,297.2 L646.3,296.2 L649.5,295.6 L650.4,293.5 L651.4,293.7 L650.7,291.2 L652.0,290.4 L651.6,288.1 L652.6,287.9 L651.9,287.1 L652.8,285.5 L651.9,284.9 L652.6,284.7 L653.3,281.9 Z",
+  "innermongolia": "M806.3,120.0 L803.8,116.8 L803.7,114.5 L804.9,113.7 L807.3,114.3 L808.1,113.1 L813.4,112.6 L813.4,109.3 L812.9,110.3 L811.9,110.4 L812.2,108.2 L810.5,108.6 L810.0,108.5 L809.9,108.3 L809.2,107.8 L808.5,107.6 L808.5,108.1 L810.2,108.6 L809.7,110.2 L807.4,109.8 L806.1,111.8 L803.7,112.0 L802.1,110.7 L801.9,108.2 L800.4,108.6 L800.0,108.0 L801.2,106.4 L797.6,105.6 L794.2,101.8 L795.6,100.9 L796.7,98.8 L806.3,94.7 L808.5,91.9 L813.0,90.4 L824.1,82.4 L825.3,84.1 L825.0,85.5 L826.7,87.1 L826.6,88.0 L827.6,88.4 L826.6,89.7 L828.0,89.2 L829.3,86.2 L828.2,84.9 L828.1,83.9 L828.8,83.6 L828.4,82.0 L829.6,80.8 L830.5,77.5 L833.2,74.0 L833.0,72.9 L834.5,71.8 L838.0,72.7 L839.6,71.7 L840.5,67.3 L839.5,66.0 L839.8,65.0 L838.1,63.9 L839.1,64.4 L839.6,63.8 L839.8,61.8 L839.0,61.2 L840.1,60.5 L839.0,59.1 L840.9,58.2 L840.4,57.6 L841.6,57.4 L840.3,56.7 L842.2,56.1 L841.6,55.8 L843.4,54.8 L843.6,53.5 L844.8,52.6 L844.4,51.7 L849.5,49.3 L848.9,47.2 L849.5,46.8 L848.4,46.0 L849.6,46.0 L851.6,43.6 L852.2,44.1 L853.4,42.5 L853.3,41.4 L851.9,40.6 L852.0,40.0 L850.1,39.6 L849.7,38.4 L848.4,38.3 L847.3,36.4 L842.0,31.9 L838.0,31.1 L837.2,31.7 L837.1,33.2 L834.8,33.8 L835.2,34.7 L834.0,35.7 L832.6,35.5 L830.1,36.7 L828.0,35.7 L826.7,36.3 L826.4,37.5 L823.3,36.3 L818.7,37.0 L815.3,35.4 L813.1,37.2 L808.2,37.9 L803.6,36.9 L801.3,34.2 L801.8,33.0 L799.5,29.8 L799.0,26.0 L798.3,26.0 L797.5,24.4 L797.7,23.4 L800.0,22.7 L800.2,21.5 L795.0,20.7 L794.6,19.2 L790.0,17.1 L786.4,20.8 L784.8,21.0 L782.8,20.4 L781.6,18.3 L774.4,16.0 L780.7,12.1 L782.7,9.2 L784.5,8.2 L783.5,6.9 L781.9,6.4 L782.2,5.3 L779.3,3.7 L775.0,4.6 L769.3,4.4 L759.5,11.5 L755.4,13.0 L756.1,16.0 L762.4,15.0 L766.8,16.7 L765.0,19.8 L767.1,21.3 L767.7,22.9 L765.6,26.7 L762.7,27.5 L757.7,30.8 L756.3,30.9 L754.4,35.4 L753.4,35.6 L753.9,36.2 L751.0,38.5 L751.0,40.5 L746.6,44.0 L746.9,45.8 L745.9,47.0 L743.2,48.5 L742.7,51.0 L740.9,51.9 L741.6,52.6 L744.7,52.8 L743.8,54.8 L744.5,55.1 L743.4,56.5 L741.7,56.9 L740.2,58.5 L731.7,59.5 L730.3,61.1 L728.7,61.2 L728.7,61.9 L726.4,62.6 L725.2,63.9 L720.2,65.1 L719.3,66.3 L714.0,64.4 L707.2,63.4 L701.7,60.8 L690.7,76.9 L691.2,77.7 L686.7,82.6 L687.0,86.9 L682.4,88.7 L683.1,92.4 L688.9,96.4 L694.3,93.2 L697.2,93.8 L702.8,92.8 L707.7,94.1 L712.4,97.0 L719.4,90.9 L725.3,90.3 L731.6,91.3 L735.0,94.9 L740.8,96.7 L741.1,98.7 L744.6,99.7 L743.9,100.6 L750.4,104.6 L751.6,107.3 L752.9,108.2 L752.6,108.9 L753.7,109.1 L753.4,113.0 L751.7,112.8 L751.3,113.8 L749.7,114.4 L747.7,113.5 L744.7,114.1 L740.5,113.4 L738.8,111.7 L737.4,112.0 L737.3,111.2 L736.1,111.3 L735.2,112.7 L727.5,111.8 L717.8,115.4 L715.8,114.0 L712.9,114.4 L713.4,115.3 L712.1,118.0 L703.5,117.6 L699.5,119.1 L694.3,124.4 L693.9,125.9 L694.6,127.5 L692.8,129.0 L690.5,129.1 L685.0,132.8 L679.6,133.9 L673.3,134.1 L669.6,133.1 L666.4,134.0 L665.0,136.8 L659.3,141.0 L655.9,141.8 L651.5,144.5 L636.5,142.2 L632.0,139.1 L625.0,138.8 L620.9,141.2 L615.5,150.8 L617.2,152.0 L619.5,155.7 L622.9,157.7 L624.3,159.6 L624.2,161.7 L621.6,162.0 L617.9,165.0 L616.2,165.0 L609.1,167.6 L599.7,176.6 L594.3,178.9 L591.0,179.0 L585.1,181.7 L581.0,182.3 L576.7,181.9 L573.8,183.0 L564.1,181.9 L559.1,182.8 L553.1,182.6 L551.4,181.8 L548.6,182.6 L548.3,183.4 L540.4,184.6 L523.1,190.4 L515.1,193.5 L511.5,196.3 L510.1,195.1 L503.6,195.0 L503.7,191.5 L492.9,192.7 L485.8,191.4 L474.3,186.9 L470.0,187.0 L464.0,185.7 L459.5,181.1 L444.0,178.4 L435.5,178.1 L434.6,179.0 L429.7,178.8 L422.2,180.1 L400.9,178.7 L384.3,176.4 L395.3,195.1 L391.5,198.2 L397.3,204.2 L403.2,207.2 L403.4,212.9 L408.0,211.1 L407.0,210.0 L408.6,209.5 L409.2,211.2 L410.8,212.2 L410.6,210.6 L413.8,209.4 L415.7,211.1 L416.8,210.0 L416.8,208.1 L423.2,208.3 L424.9,206.9 L432.0,207.9 L434.1,210.5 L434.2,212.1 L433.0,213.3 L433.0,217.7 L430.1,219.1 L428.3,221.7 L421.2,224.1 L427.2,224.4 L428.7,225.7 L434.5,227.5 L435.5,230.2 L438.3,230.7 L438.3,232.0 L443.7,232.0 L444.3,236.8 L443.7,238.1 L445.8,238.5 L445.9,239.5 L450.2,238.2 L449.7,239.4 L450.4,240.9 L451.9,241.1 L451.5,242.0 L455.6,243.3 L456.3,244.3 L457.5,243.6 L459.1,244.2 L463.9,240.4 L460.0,237.1 L470.1,234.4 L472.5,235.7 L479.1,237.0 L484.8,233.1 L492.7,231.0 L496.6,231.7 L495.9,233.7 L498.5,237.2 L498.0,239.6 L495.7,240.3 L492.9,244.4 L485.7,248.3 L487.9,252.3 L484.6,254.0 L485.4,257.2 L489.9,258.5 L498.1,264.7 L501.8,263.7 L502.2,262.9 L511.8,261.9 L514.2,260.5 L517.4,259.6 L521.1,259.8 L521.5,258.6 L523.9,258.3 L525.1,254.9 L523.8,253.0 L524.1,251.5 L525.5,250.1 L524.7,249.0 L525.9,242.1 L527.5,241.0 L527.2,240.2 L529.0,238.5 L530.0,236.0 L532.3,236.2 L532.2,234.1 L535.9,234.2 L537.4,232.4 L539.8,232.2 L540.6,232.9 L540.5,234.6 L541.7,237.1 L543.3,237.8 L543.2,239.5 L539.1,243.3 L538.2,247.2 L535.6,250.0 L543.0,252.8 L546.9,252.4 L551.0,255.0 L550.7,256.0 L559.8,258.5 L560.5,260.7 L565.5,261.0 L568.8,260.0 L570.4,260.6 L573.0,259.9 L573.5,255.2 L573.0,254.1 L574.3,254.5 L575.4,256.3 L577.4,254.6 L577.4,253.4 L575.4,252.0 L577.2,247.9 L580.7,244.9 L582.2,244.7 L581.7,243.7 L584.6,241.4 L585.4,241.8 L586.5,240.9 L587.5,239.6 L587.2,238.6 L590.2,236.6 L591.3,236.9 L590.9,236.2 L591.9,235.4 L590.6,234.3 L592.5,235.2 L596.0,234.0 L594.6,231.3 L597.0,231.6 L598.8,233.5 L599.5,232.4 L601.0,232.3 L602.3,234.0 L603.7,234.2 L606.9,230.3 L610.9,229.0 L611.2,229.9 L609.7,231.5 L610.6,232.7 L611.6,231.7 L614.6,231.5 L615.8,230.3 L615.9,228.1 L616.8,227.8 L621.4,229.0 L623.9,228.6 L624.6,225.5 L630.0,218.0 L632.5,217.3 L637.1,219.5 L638.8,218.9 L639.6,216.8 L640.8,216.4 L645.4,215.4 L646.4,217.0 L649.9,216.7 L654.1,213.7 L655.4,214.8 L658.7,213.3 L658.5,210.4 L659.6,210.0 L658.2,208.6 L658.4,207.1 L654.6,204.3 L657.5,202.8 L657.7,202.0 L655.9,200.8 L656.6,199.4 L655.4,199.1 L658.1,197.1 L661.2,197.4 L661.6,195.5 L660.8,192.8 L663.2,190.3 L665.8,189.9 L665.0,188.8 L665.9,187.5 L670.9,187.0 L672.6,190.4 L672.7,192.0 L671.5,192.7 L672.2,194.7 L671.5,196.0 L675.3,195.6 L677.0,196.5 L678.3,195.7 L679.8,196.0 L678.8,194.3 L687.2,190.5 L688.7,190.3 L690.2,193.1 L691.6,193.1 L692.0,191.6 L693.2,191.7 L695.4,189.3 L696.7,189.5 L696.5,190.3 L698.0,189.7 L699.5,190.7 L702.8,189.9 L704.3,189.2 L704.4,187.7 L702.7,186.0 L704.9,186.3 L704.6,183.1 L707.8,181.5 L712.5,181.9 L712.6,180.7 L713.9,179.6 L719.2,179.3 L720.4,181.2 L722.9,183.2 L722.6,183.8 L723.4,184.8 L722.0,185.4 L724.3,186.7 L723.9,187.7 L725.0,188.0 L724.4,188.9 L725.6,188.9 L726.4,187.9 L727.2,188.5 L726.3,189.3 L727.5,189.7 L726.8,190.7 L728.0,191.9 L726.9,193.4 L726.2,192.5 L724.8,192.8 L724.6,193.8 L726.3,196.4 L727.6,196.6 L726.8,198.2 L728.3,198.9 L728.5,200.7 L731.0,200.0 L734.5,200.5 L735.7,199.7 L736.6,200.8 L741.9,201.1 L743.9,200.4 L743.7,199.3 L745.3,198.0 L744.6,196.6 L745.5,196.5 L743.7,195.4 L743.4,193.0 L744.9,188.0 L742.5,186.2 L746.8,183.1 L747.9,183.5 L747.5,184.7 L748.7,185.3 L752.4,186.0 L752.3,187.8 L755.6,192.3 L755.5,194.2 L756.5,194.4 L758.0,192.0 L759.7,191.3 L759.3,190.7 L762.3,189.2 L762.9,187.5 L770.1,184.9 L772.3,185.3 L778.0,181.5 L781.0,181.0 L782.6,182.3 L785.2,180.8 L786.7,178.0 L790.6,178.2 L790.7,177.5 L793.8,178.2 L794.9,177.0 L793.1,176.0 L794.5,175.6 L797.5,176.8 L799.2,176.6 L801.2,177.7 L801.8,176.8 L804.6,176.9 L807.2,175.9 L806.4,175.5 L806.6,174.3 L807.8,173.2 L811.3,172.4 L813.0,172.9 L815.2,167.6 L811.5,165.8 L810.4,166.4 L808.7,165.0 L808.6,164.1 L811.0,164.1 L810.5,163.1 L811.9,163.4 L812.4,162.5 L811.2,159.0 L808.9,155.9 L809.9,154.0 L805.8,150.7 L805.6,148.3 L799.7,150.6 L798.4,152.0 L795.2,152.8 L791.8,152.5 L792.0,148.9 L789.5,147.2 L789.1,145.6 L790.0,144.8 L789.0,144.5 L790.1,144.1 L789.0,143.9 L788.1,141.9 L789.2,138.0 L791.1,136.9 L791.3,135.8 L789.8,135.5 L790.1,133.0 L787.4,132.0 L786.8,130.5 L787.4,130.1 L786.5,128.6 L783.4,129.0 L781.6,127.9 L784.4,125.9 L783.5,123.9 L784.8,123.5 L787.4,124.2 L788.9,125.8 L791.7,127.3 L793.4,126.2 L793.3,125.3 L794.6,125.3 L796.2,127.6 L799.4,128.7 L800.8,125.6 L800.3,122.7 L805.4,121.8 L806.3,120.0 Z",
+  "liaoning": "M784.8,240.7 L784.5,240.7 L784.6,240.8 L784.8,240.7 Z M799.6,238.0 L799.1,238.2 L799.7,238.4 L799.6,238.0 Z M801.0,237.7 L800.7,237.7 L800.8,237.9 L801.0,237.7 Z M806.9,237.7 L806.3,237.2 L806.2,238.1 L806.9,237.7 Z M792.6,236.0 L793.6,235.1 L792.8,235.6 L792.5,235.6 L792.6,236.0 Z M796.3,234.8 L795.4,234.7 L795.4,234.8 L795.7,234.9 L796.3,234.8 Z M794.5,234.7 L794.4,234.9 L794.7,234.9 L794.5,234.7 Z M799.4,234.5 L798.0,234.6 L797.6,234.8 L798.8,235.2 L799.4,234.5 Z M794.3,234.2 L794.7,234.4 L794.7,234.3 L794.3,234.2 Z M798.4,234.2 L795.5,233.7 L796.9,234.4 L798.4,234.2 Z M805.1,231.2 L804.5,231.3 L805.0,231.4 L805.1,231.2 Z M803.8,229.5 L803.2,230.4 L804.2,229.8 L803.8,229.5 Z M815.5,226.1 L815.2,226.3 L815.8,226.3 L815.5,226.1 Z M768.4,214.1 L767.9,213.9 L767.5,214.3 L768.4,214.1 Z M779.1,208.3 L779.3,207.8 L778.9,208.1 L779.1,208.3 Z M847.7,208.1 L846.8,207.2 L845.5,207.4 L847.1,206.2 L847.6,204.2 L848.9,203.1 L845.0,199.3 L843.4,194.8 L841.3,194.7 L840.9,191.3 L841.8,190.6 L840.8,190.1 L844.1,187.2 L842.1,186.5 L841.1,187.1 L840.9,184.7 L838.9,184.4 L839.3,182.8 L837.4,181.2 L837.7,179.3 L836.7,179.4 L835.6,178.3 L835.7,176.3 L834.0,176.5 L833.5,172.6 L834.3,170.9 L831.0,172.2 L829.4,174.6 L827.2,175.9 L827.0,175.1 L825.8,174.8 L827.0,173.7 L825.3,173.1 L826.8,171.8 L824.5,170.4 L824.4,169.3 L820.4,168.5 L816.6,165.1 L815.1,166.2 L814.5,170.0 L813.0,172.9 L811.3,172.4 L807.8,173.2 L806.6,174.3 L806.4,175.5 L807.2,175.9 L804.6,176.9 L801.8,176.8 L801.0,177.7 L799.2,176.6 L793.2,175.8 L793.4,176.7 L794.9,177.0 L793.8,178.2 L790.7,177.5 L790.6,178.2 L786.7,178.0 L785.2,180.8 L782.6,182.3 L781.0,181.0 L778.0,181.5 L772.3,185.3 L770.1,184.9 L762.9,187.5 L762.3,189.2 L759.3,190.7 L759.7,191.3 L758.0,192.0 L756.5,194.4 L755.5,194.2 L755.6,192.3 L752.3,187.8 L752.4,186.0 L748.7,185.3 L747.5,184.7 L747.9,183.5 L746.8,183.1 L742.5,186.2 L744.9,188.0 L743.4,193.0 L743.7,195.4 L745.4,196.2 L744.6,196.6 L745.3,198.0 L743.7,199.3 L743.9,200.4 L742.7,200.5 L741.4,202.3 L741.9,202.7 L740.0,203.6 L739.9,204.6 L737.7,205.0 L739.0,206.0 L737.1,206.5 L736.2,208.8 L739.6,211.3 L741.6,211.0 L741.2,212.3 L742.4,212.3 L742.9,213.4 L747.9,213.5 L748.1,216.0 L749.3,217.7 L748.9,218.5 L750.7,218.8 L750.6,220.5 L752.6,221.7 L752.5,222.4 L763.1,218.3 L763.1,216.9 L764.5,216.2 L764.7,214.5 L766.5,213.8 L768.5,211.1 L771.8,210.5 L770.2,210.0 L770.7,210.0 L770.8,208.8 L772.2,209.1 L772.5,208.0 L774.1,207.4 L775.0,208.2 L775.4,207.2 L776.1,208.3 L778.2,208.5 L778.1,207.7 L779.0,207.7 L779.6,207.9 L779.9,208.5 L782.4,208.5 L785.0,206.1 L785.1,208.5 L786.7,209.1 L786.5,210.1 L786.9,211.0 L786.7,209.9 L788.4,211.4 L790.1,211.1 L789.6,212.1 L791.5,213.7 L791.0,214.6 L791.6,214.9 L790.3,216.5 L789.3,216.2 L789.2,217.1 L788.7,216.8 L788.1,217.0 L789.1,217.5 L788.3,218.3 L789.1,218.3 L786.8,219.0 L787.5,220.0 L783.7,222.3 L784.6,222.1 L783.9,223.3 L778.9,225.3 L778.7,226.4 L779.4,227.2 L778.6,228.4 L775.0,229.5 L774.9,230.6 L775.7,230.1 L777.9,230.3 L775.2,231.1 L775.2,232.2 L777.2,231.3 L776.4,232.4 L777.7,232.6 L778.4,231.6 L778.9,232.0 L778.3,233.1 L779.1,233.9 L779.7,233.2 L782.6,232.7 L782.7,232.0 L786.0,232.2 L783.2,232.3 L783.1,233.6 L780.8,234.1 L781.6,234.6 L780.8,234.9 L781.0,235.8 L782.4,236.4 L782.0,237.2 L780.8,237.5 L781.6,236.7 L780.8,236.1 L781.1,237.0 L779.3,238.1 L777.3,237.6 L776.6,239.1 L772.8,239.7 L773.5,242.1 L773.0,242.2 L774.2,243.1 L774.9,241.8 L782.5,240.8 L782.8,239.9 L781.2,239.4 L781.9,238.3 L783.6,238.0 L785.2,239.5 L785.8,239.1 L785.0,237.9 L786.2,238.2 L785.8,237.7 L788.5,237.5 L788.0,236.6 L789.8,236.0 L789.4,235.0 L791.4,234.1 L792.9,232.3 L796.7,231.5 L796.6,230.6 L797.7,230.5 L797.8,229.8 L803.2,228.7 L803.7,227.6 L805.8,228.0 L808.1,227.2 L807.5,226.4 L808.4,226.1 L808.1,225.6 L808.7,226.2 L810.2,225.8 L810.2,226.6 L813.6,225.8 L813.9,224.9 L822.0,225.0 L821.6,225.8 L822.2,226.3 L822.2,225.1 L823.4,224.7 L824.3,223.3 L824.3,225.1 L826.6,225.4 L825.0,223.6 L826.5,220.0 L831.7,217.0 L834.5,214.3 L836.9,214.7 L836.6,213.5 L840.8,211.5 L842.8,212.0 L845.3,209.6 L847.2,209.7 L846.6,208.9 L847.7,208.1 Z",
+  "jilin": "M938.4,164.8 L935.8,166.1 L933.9,164.7 L931.2,165.9 L927.3,162.8 L924.0,162.4 L923.4,158.2 L922.7,157.4 L923.0,155.9 L918.3,159.4 L917.5,158.7 L917.3,156.7 L916.2,156.2 L913.8,157.3 L913.0,158.6 L908.6,158.7 L906.7,160.0 L905.2,159.6 L904.5,160.2 L904.7,163.5 L901.3,164.5 L899.0,164.2 L897.6,161.4 L896.6,161.0 L897.2,160.7 L896.5,159.7 L897.2,159.0 L895.1,158.5 L895.2,157.5 L892.5,154.1 L892.6,150.5 L890.8,148.3 L888.2,149.6 L887.5,151.1 L885.6,151.0 L886.4,151.9 L885.8,152.4 L886.5,152.9 L885.8,153.9 L886.2,154.5 L883.4,155.6 L881.3,155.5 L880.4,155.1 L880.2,153.4 L878.7,153.6 L878.2,152.9 L878.7,152.1 L876.4,150.1 L876.8,149.5 L876.1,148.2 L877.3,148.1 L877.6,147.3 L872.0,146.1 L869.4,147.4 L868.3,143.2 L870.1,141.2 L867.9,138.0 L865.2,138.1 L861.8,136.2 L859.2,136.5 L856.2,138.0 L852.3,137.6 L848.4,135.7 L847.4,134.5 L847.5,132.1 L846.5,131.7 L844.1,132.6 L843.0,132.3 L841.9,133.9 L840.1,133.4 L837.3,134.1 L837.6,133.5 L836.6,132.3 L834.7,131.4 L834.2,133.1 L832.2,132.6 L828.8,133.6 L826.0,132.9 L825.6,131.4 L824.4,131.4 L823.5,129.9 L822.2,130.1 L822.0,129.0 L819.9,127.7 L821.0,126.5 L819.3,124.9 L820.2,124.1 L819.8,123.6 L820.5,123.6 L819.2,119.1 L809.8,120.2 L807.2,119.5 L805.7,120.5 L805.4,121.8 L800.3,122.7 L800.8,125.6 L799.4,128.7 L796.2,127.6 L794.6,125.3 L793.3,125.3 L793.4,126.2 L791.7,127.3 L788.9,125.8 L787.4,124.2 L784.8,123.5 L783.5,123.9 L784.4,125.9 L781.6,127.9 L783.4,129.0 L786.5,128.6 L787.4,130.1 L786.8,130.5 L787.4,132.0 L790.1,133.0 L789.8,135.5 L791.3,135.8 L791.1,136.9 L789.2,138.0 L788.1,141.9 L789.0,143.9 L790.1,144.1 L789.0,144.5 L790.0,144.8 L789.1,145.6 L789.5,147.2 L792.0,148.9 L791.8,152.5 L795.2,152.8 L798.4,152.0 L799.7,150.6 L805.6,148.3 L805.8,150.7 L809.9,154.0 L808.9,155.9 L811.2,159.0 L812.4,162.5 L811.9,163.4 L810.5,163.1 L811.0,164.1 L808.6,164.1 L810.4,166.4 L811.5,165.8 L813.5,167.1 L815.1,167.0 L815.8,165.3 L817.4,165.4 L818.2,167.1 L820.4,168.5 L821.4,168.3 L821.7,169.0 L824.4,169.3 L824.5,170.4 L826.8,171.8 L825.3,173.1 L827.0,173.7 L825.8,174.8 L827.0,175.1 L827.4,176.0 L830.8,173.2 L831.0,172.2 L834.3,170.9 L833.5,172.6 L834.0,176.5 L835.7,176.3 L835.6,178.3 L836.7,179.4 L837.7,179.3 L837.4,181.2 L839.3,182.8 L838.9,184.4 L840.9,184.7 L841.1,187.1 L842.1,186.5 L844.1,187.2 L840.8,190.1 L841.8,190.6 L840.9,191.3 L841.3,194.7 L843.4,194.8 L845.0,199.3 L848.9,203.1 L847.6,204.2 L847.1,206.2 L845.5,207.4 L846.8,207.2 L847.7,208.1 L852.8,207.5 L852.0,207.1 L854.1,205.8 L854.3,204.3 L856.9,203.2 L859.4,200.1 L861.0,200.1 L860.7,198.7 L862.4,194.9 L863.8,194.9 L864.4,194.1 L863.7,193.6 L865.4,194.4 L865.5,193.6 L866.1,194.0 L867.4,192.5 L869.5,193.7 L869.9,194.5 L869.2,194.8 L871.6,196.2 L870.2,196.9 L873.1,197.4 L872.9,198.0 L877.2,198.1 L879.2,199.2 L885.0,198.5 L886.8,199.8 L888.2,199.1 L890.0,196.2 L887.5,194.1 L886.6,192.6 L886.5,190.3 L885.4,189.5 L894.1,189.5 L897.0,188.6 L899.7,189.3 L900.6,187.9 L904.7,186.1 L904.0,185.5 L904.8,184.9 L904.3,184.3 L905.2,184.2 L904.9,183.4 L906.3,183.1 L906.7,182.0 L908.5,182.3 L909.8,183.4 L911.0,181.9 L912.6,182.4 L913.8,179.4 L913.4,178.7 L914.2,178.2 L913.5,177.5 L915.0,173.6 L916.0,173.4 L915.6,173.0 L919.4,173.3 L919.1,174.5 L921.6,174.6 L921.0,176.5 L921.5,177.9 L923.6,179.6 L924.4,179.5 L924.4,180.4 L925.8,179.5 L926.5,182.2 L927.7,182.6 L926.6,181.2 L926.5,180.4 L927.6,179.7 L926.9,178.6 L923.8,177.6 L928.3,175.6 L933.7,175.4 L934.1,174.2 L935.8,174.1 L935.1,172.7 L936.9,170.9 L936.7,169.5 L938.5,166.6 L938.4,164.8 Z",
+  "heilongjiang": "M938.4,164.8 L936.8,164.3 L937.4,163.2 L937.0,159.5 L937.8,156.2 L938.5,155.9 L935.2,145.0 L932.8,142.8 L935.9,141.2 L936.9,141.6 L939.3,140.5 L941.6,140.8 L941.3,140.3 L944.7,138.3 L944.0,137.6 L944.5,136.8 L946.3,136.8 L947.7,134.7 L949.9,136.1 L965.1,139.9 L968.2,138.2 L967.6,135.6 L969.2,131.8 L973.7,130.0 L973.1,128.5 L974.2,127.5 L973.6,126.6 L974.6,125.6 L975.6,126.1 L976.0,124.8 L977.1,124.5 L978.1,122.7 L977.2,121.4 L980.9,119.4 L981.0,118.5 L980.1,118.2 L981.4,117.4 L979.8,116.1 L980.9,114.2 L982.4,113.4 L983.3,107.7 L984.5,106.1 L985.9,105.7 L985.9,104.5 L984.8,103.4 L985.2,102.1 L987.3,100.5 L991.5,99.7 L994.8,95.8 L991.2,90.6 L993.1,88.7 L993.5,86.8 L999.5,84.8 L999.8,83.7 L996.9,83.8 L994.8,85.1 L990.5,84.2 L985.7,84.8 L978.1,86.9 L977.3,88.1 L975.6,88.0 L974.9,89.2 L967.7,89.0 L962.8,92.3 L960.8,91.8 L960.9,93.2 L959.5,94.3 L959.5,95.5 L958.6,95.8 L954.9,95.1 L953.9,95.9 L949.9,95.8 L949.2,96.6 L944.8,95.9 L943.5,96.7 L942.3,95.5 L940.9,95.3 L933.5,96.0 L931.7,92.3 L928.1,89.4 L931.0,86.2 L929.2,84.0 L929.7,82.9 L927.6,83.1 L927.2,81.5 L925.9,81.0 L928.3,76.8 L925.7,77.1 L924.3,76.3 L921.1,77.0 L916.0,74.0 L916.1,73.2 L914.9,72.8 L914.8,71.8 L913.4,71.6 L912.6,69.9 L910.3,70.0 L909.4,67.8 L907.7,67.6 L907.0,68.9 L904.8,68.2 L902.8,69.0 L901.1,67.2 L897.0,66.8 L898.0,65.5 L897.1,65.0 L896.5,65.5 L891.3,65.1 L890.4,65.8 L887.9,65.9 L882.0,65.1 L879.7,63.6 L879.5,62.1 L877.4,61.5 L877.4,59.3 L876.6,58.3 L878.5,54.6 L874.0,52.9 L874.5,51.3 L873.3,50.6 L874.6,48.9 L873.4,47.5 L873.5,46.1 L867.3,41.0 L867.0,38.6 L868.3,36.7 L866.6,36.7 L867.0,37.9 L865.7,37.4 L865.6,36.6 L867.3,36.2 L867.3,35.7 L865.1,34.8 L866.1,33.3 L863.3,32.2 L864.3,31.6 L864.2,30.3 L863.1,29.9 L859.6,25.6 L861.5,23.5 L857.3,22.2 L859.4,20.8 L857.7,20.5 L858.0,19.1 L856.8,17.9 L855.5,17.9 L855.2,16.5 L851.9,15.5 L852.0,14.7 L853.4,14.4 L853.1,13.4 L854.1,12.9 L852.9,12.5 L851.8,13.1 L849.6,10.9 L846.9,11.4 L846.8,10.6 L848.2,9.4 L846.0,7.8 L844.4,8.4 L844.0,7.6 L838.5,5.9 L834.4,6.4 L834.5,7.4 L833.9,7.6 L830.9,5.9 L826.9,5.5 L823.7,3.0 L821.9,3.5 L818.1,1.4 L813.3,0.2 L812.3,1.0 L812.7,0.3 L812.0,0.1 L811.8,1.1 L808.0,0.0 L806.1,1.0 L801.2,1.7 L794.6,2.0 L793.0,1.0 L789.0,2.3 L785.4,2.2 L779.3,3.7 L782.2,5.3 L781.9,6.4 L783.5,6.9 L784.5,8.2 L782.7,9.2 L780.7,12.1 L774.2,15.8 L781.6,18.3 L782.8,20.4 L784.8,21.0 L786.4,20.8 L790.0,17.1 L794.6,19.2 L795.0,20.7 L800.2,21.5 L800.0,22.7 L797.7,23.4 L797.5,24.4 L798.3,26.0 L799.0,26.0 L799.5,29.8 L801.8,33.0 L801.3,34.2 L803.6,36.9 L808.2,37.9 L813.1,37.2 L815.3,35.4 L818.7,37.0 L823.3,36.3 L826.4,37.5 L826.7,36.3 L828.0,35.7 L830.1,36.7 L832.6,35.5 L834.0,35.7 L835.2,34.7 L834.8,33.8 L837.1,33.2 L837.2,31.7 L838.0,31.1 L842.0,31.9 L847.3,36.4 L848.4,38.3 L849.7,38.4 L850.1,39.6 L852.0,40.0 L851.9,40.6 L853.3,41.4 L853.4,42.5 L852.2,44.1 L851.6,43.6 L849.6,46.0 L848.4,46.0 L849.5,46.8 L848.9,47.2 L849.5,49.3 L844.4,51.7 L844.8,52.6 L843.6,53.5 L843.4,54.8 L841.6,55.8 L842.2,56.1 L840.3,56.7 L841.6,57.4 L840.4,57.6 L840.9,58.2 L839.0,59.1 L840.1,60.5 L839.0,61.2 L839.8,61.8 L839.6,63.8 L839.1,64.4 L838.1,63.9 L839.8,65.0 L839.5,66.0 L840.5,67.3 L839.6,71.7 L838.0,72.7 L834.5,71.8 L833.0,72.9 L833.2,74.0 L830.5,77.5 L829.6,80.8 L828.4,82.0 L828.8,83.6 L828.1,83.9 L828.2,84.9 L829.3,86.2 L828.0,89.2 L826.6,89.7 L827.6,88.4 L826.6,88.0 L826.7,87.1 L825.0,85.5 L825.3,84.1 L824.1,82.4 L813.0,90.4 L808.5,91.9 L806.3,94.7 L796.7,98.8 L795.6,100.9 L794.2,101.8 L797.6,105.6 L801.2,106.4 L800.0,108.0 L800.4,108.6 L801.9,108.2 L802.1,110.7 L803.7,112.0 L806.1,111.8 L807.4,109.8 L809.7,110.2 L810.2,108.6 L808.5,108.1 L808.5,107.6 L810.5,108.6 L812.2,108.2 L811.9,110.4 L812.9,110.3 L813.4,109.3 L813.4,112.6 L808.1,113.1 L807.3,114.3 L804.9,113.7 L803.7,114.5 L803.8,116.8 L806.3,120.0 L807.6,119.4 L809.8,120.2 L811.7,119.7 L812.9,120.1 L819.2,119.1 L820.5,123.6 L819.8,123.6 L820.2,124.1 L819.3,124.9 L821.0,126.5 L819.9,127.7 L822.0,129.0 L822.2,130.1 L823.5,129.9 L824.4,131.4 L825.6,131.4 L826.3,133.1 L827.7,132.8 L828.8,133.6 L832.2,132.6 L834.2,133.1 L834.7,131.4 L836.6,132.3 L837.6,133.5 L837.3,134.1 L840.1,133.4 L841.9,133.9 L843.0,132.3 L844.1,132.6 L846.5,131.7 L847.5,132.1 L847.4,134.5 L848.4,135.7 L852.3,137.6 L856.2,138.0 L859.2,136.5 L861.8,136.2 L865.2,138.1 L867.9,138.0 L870.1,141.2 L868.3,143.2 L869.4,147.4 L872.0,146.1 L877.6,147.3 L877.3,148.1 L876.1,148.2 L876.8,149.5 L876.4,150.1 L878.7,152.1 L878.2,152.9 L878.7,153.6 L880.2,153.4 L880.4,155.1 L881.3,155.5 L883.4,155.6 L886.2,154.5 L885.8,153.9 L886.5,152.9 L885.8,152.4 L886.4,151.9 L885.6,151.0 L887.5,151.1 L888.2,149.6 L890.8,148.3 L892.6,150.5 L892.5,154.1 L895.2,157.5 L895.1,158.5 L897.2,159.0 L896.5,159.7 L897.2,160.7 L896.6,161.0 L897.6,161.4 L899.0,164.2 L901.3,164.5 L904.7,163.5 L904.5,160.2 L905.2,159.6 L906.7,160.0 L908.6,158.7 L913.0,158.6 L913.8,157.3 L916.2,156.2 L917.3,156.7 L917.5,158.7 L918.3,159.4 L923.0,155.9 L922.7,157.4 L923.4,158.2 L924.0,162.4 L927.3,162.8 L931.2,165.9 L933.9,164.7 L935.8,166.1 L938.4,164.8 Z",
+  "shanghai": "M785.4,359.2 L778.5,357.1 L776.1,355.4 L772.8,357.1 L777.4,360.7 L773.6,362.4 L772.9,363.6 L773.8,365.0 L772.2,365.2 L772.3,367.2 L768.9,368.0 L769.6,368.3 L769.6,369.3 L771.0,369.4 L771.0,372.5 L773.1,372.1 L773.2,373.2 L774.7,373.1 L775.6,374.7 L779.8,372.6 L787.0,371.5 L785.7,368.4 L786.2,368.1 L783.8,366.1 L784.8,366.0 L785.1,364.8 L788.9,365.3 L789.3,364.6 L785.4,363.7 L785.6,362.3 L787.3,361.6 L785.4,359.2 Z M788.1,366.1 L786.5,365.9 L786.6,366.7 L787.9,366.9 L788.1,366.1 Z M786.2,365.9 L785.4,365.8 L786.1,366.4 L786.2,365.9 Z",
+  "zhejiang": "M780.9,411.8 L781.8,411.3 L780.7,410.9 L781.3,410.1 L779.1,407.7 L782.0,407.0 L782.2,404.7 L779.6,403.4 L781.9,404.1 L783.1,403.4 L782.1,402.8 L782.0,401.5 L781.5,401.8 L781.0,401.8 L780.3,401.6 L779.9,402.4 L780.1,401.5 L781.5,401.7 L781.6,400.7 L778.5,399.8 L780.9,400.1 L779.7,399.1 L781.0,398.0 L782.3,400.1 L783.4,400.0 L784.2,396.3 L784.1,397.0 L784.9,397.1 L784.1,399.7 L787.0,398.8 L787.3,397.8 L786.3,397.7 L786.2,396.5 L787.2,395.0 L786.7,394.0 L787.3,392.6 L786.2,391.9 L784.2,392.5 L783.3,393.5 L784.9,393.6 L784.3,394.6 L783.6,394.6 L783.9,393.6 L783.0,393.5 L780.4,394.6 L779.6,395.8 L779.5,394.4 L778.6,395.6 L778.2,394.9 L778.6,394.0 L782.6,393.2 L789.6,387.6 L786.3,387.8 L782.7,386.3 L777.3,380.2 L775.6,379.4 L774.9,380.0 L775.6,374.0 L774.7,373.1 L773.2,373.2 L773.1,372.1 L771.0,372.5 L771.5,371.5 L770.5,369.1 L766.1,370.2 L766.5,371.5 L764.1,372.3 L763.1,373.6 L762.0,370.9 L760.9,371.6 L760.9,370.5 L757.1,370.5 L754.8,369.1 L753.5,366.8 L749.1,367.2 L748.9,369.5 L747.7,371.2 L748.1,372.4 L746.5,373.3 L746.6,374.5 L745.7,375.4 L745.0,374.7 L742.6,376.1 L742.7,377.4 L744.1,377.3 L744.1,378.7 L745.2,379.9 L742.7,380.4 L742.5,381.2 L738.0,380.1 L736.8,380.8 L737.5,382.7 L736.2,383.3 L737.0,383.7 L736.5,384.2 L736.9,387.0 L734.7,388.6 L734.6,390.3 L730.6,392.9 L730.2,394.0 L727.5,394.2 L727.6,395.4 L726.0,395.5 L725.2,397.8 L723.7,397.6 L723.8,398.8 L722.9,399.6 L724.1,402.5 L724.5,402.1 L726.2,403.3 L725.7,403.9 L726.9,403.7 L727.3,405.1 L728.7,405.8 L729.5,407.9 L729.2,410.6 L730.2,411.0 L729.7,414.6 L731.7,414.0 L732.6,414.5 L734.2,413.6 L734.4,414.6 L735.7,415.0 L734.8,416.0 L735.5,416.8 L734.1,418.2 L737.1,423.5 L737.1,425.7 L736.4,426.6 L738.0,427.8 L738.5,426.9 L743.0,428.2 L744.3,426.6 L746.3,426.5 L746.8,424.5 L749.0,424.2 L749.0,425.6 L750.2,426.8 L749.9,428.1 L751.2,430.1 L753.9,429.9 L754.9,428.9 L755.8,429.6 L757.1,428.2 L759.0,427.9 L759.4,428.8 L760.5,428.6 L761.9,430.9 L761.5,431.8 L762.0,432.4 L762.4,431.5 L762.8,432.5 L763.9,430.5 L763.8,428.6 L765.5,429.2 L766.2,427.3 L764.7,425.5 L765.6,425.4 L766.0,423.7 L767.1,423.3 L767.7,422.2 L768.5,422.6 L769.8,420.7 L769.4,420.2 L770.8,419.8 L771.5,416.9 L773.2,415.4 L773.1,414.3 L772.3,414.1 L773.2,414.1 L774.5,412.4 L775.1,414.3 L774.5,416.0 L773.3,416.6 L773.8,418.1 L775.3,417.8 L777.5,416.1 L777.1,415.2 L777.8,415.3 L778.7,413.4 L781.2,414.6 L782.0,413.1 L781.3,413.1 L781.9,412.2 L780.9,411.8 Z M792.2,384.4 L786.4,383.4 L787.9,386.1 L789.1,385.9 L789.4,386.2 L790.1,386.1 L791.3,386.6 L791.9,387.0 L792.5,386.9 L792.6,386.9 L792.9,385.8 L791.6,384.8 L792.2,384.4 Z M789.5,389.4 L788.3,390.7 L790.5,391.6 L790.7,390.7 L789.5,389.4 Z M791.3,381.1 L790.3,380.4 L788.4,381.2 L790.9,382.1 L791.3,381.1 Z M787.1,400.0 L786.6,399.4 L785.3,400.3 L785.6,400.3 L785.9,401.2 L786.8,401.5 L787.1,400.0 Z M794.3,386.9 L792.7,387.1 L794.1,388.8 L794.3,386.9 Z M785.2,384.4 L784.8,386.0 L785.3,386.5 L786.3,386.0 L785.2,384.4 Z M793.7,378.3 L792.0,378.2 L792.0,379.1 L794.5,379.2 L793.7,378.3 Z M792.4,388.8 L791.0,388.7 L792.7,389.7 L792.4,388.8 Z M785.3,400.1 L784.0,400.6 L785.4,400.9 L785.5,400.4 L785.3,400.3 L785.3,400.1 Z M796.0,374.1 L794.4,373.8 L794.3,374.7 L796.0,374.4 L796.0,374.1 Z M794.0,381.5 L792.9,381.6 L792.6,381.9 L791.9,382.1 L794.0,382.3 L794.0,381.5 Z M792.4,390.4 L791.0,389.7 L791.6,390.4 L792.4,390.4 Z M774.2,421.1 L773.2,421.2 L772.7,421.7 L773.9,421.8 L774.2,421.1 Z M787.1,387.7 L786.8,386.8 L786.2,387.2 L786.6,387.8 L787.1,387.7 Z M773.1,419.0 L771.9,419.6 L773.4,419.5 L773.1,419.0 Z M790.7,382.9 L789.8,383.3 L790.1,383.7 L790.7,382.9 Z M787.2,381.2 L787.2,380.4 L786.2,380.9 L787.2,381.2 Z M791.8,387.0 L790.9,386.5 L790.7,386.5 L791.8,387.0 Z M788.5,399.7 L788.1,399.0 L787.7,399.9 L788.5,399.7 Z M791.1,390.8 L790.8,390.7 L791.1,391.0 L791.1,390.8 Z M788.9,376.1 L788.6,375.4 L788.1,375.5 L788.9,376.1 Z M793.8,386.4 L793.6,385.6 L793.5,386.4 L793.8,386.4 Z M772.0,420.8 L771.7,421.3 L772.4,421.1 L772.0,420.8 Z M784.7,400.9 L784.0,401.1 L784.7,401.5 L784.7,400.9 Z M772.5,427.4 L772.2,427.6 L772.9,427.8 L772.5,427.4 Z M786.5,384.9 L786.5,384.1 L786.0,384.4 L786.5,384.9 Z M774.8,418.9 L774.1,418.9 L774.2,419.3 L774.8,418.9 Z M792.5,381.9 L791.7,381.6 L791.6,382.1 L792.5,381.9 Z M792.9,388.3 L792.0,388.1 L792.1,388.4 L792.9,388.3 Z M773.5,420.8 L773.0,420.6 L772.9,420.9 L773.5,420.8 Z M786.1,410.6 L785.5,410.6 L785.7,410.9 L786.1,410.6 Z M788.1,383.3 L788.2,382.7 L787.7,383.0 L788.1,383.3 Z M790.6,386.6 L790.1,386.2 L789.7,386.4 L790.6,386.6 Z M784.0,407.6 L783.6,407.2 L783.6,407.4 L784.0,407.6 Z M785.2,405.7 L785.3,405.4 L785.1,405.6 L785.2,405.7 Z M785.7,411.7 L785.6,411.4 L785.5,411.5 L785.7,411.7 Z M791.0,395.2 L790.8,395.4 L791.1,395.3 L791.0,395.2 Z M787.7,390.7 L788.1,390.2 L788.0,389.9 L787.7,390.7 Z M800.2,374.6 L800.1,374.1 L799.7,374.3 L800.2,374.6 Z M795.3,379.2 L794.9,379.0 L795.1,379.4 L795.3,379.2 Z M796.6,375.4 L796.5,374.9 L796.3,375.3 L796.6,375.4 Z M784.6,384.8 L784.8,384.4 L784.6,384.4 L784.6,384.8 Z M772.6,418.8 L771.9,418.9 L771.9,419.0 L772.6,418.8 Z M774.0,413.3 L774.5,413.3 L774.3,413.0 L774.0,413.3 Z M800.9,374.1 L800.5,374.2 L801.0,374.5 L800.9,374.1 Z M787.9,386.7 L788.3,386.8 L788.1,386.6 L787.9,386.7 Z M782.4,404.3 L782.3,404.0 L781.9,404.1 L782.4,404.3 Z M785.2,406.7 L785.2,406.5 L785.2,406.9 L785.2,406.7 Z M798.6,372.3 L798.4,371.9 L798.2,372.1 L798.6,372.3 Z M773.7,415.0 L774.0,415.3 L774.1,414.9 L773.7,415.0 Z M779.7,417.3 L779.7,417.1 L779.6,417.3 L779.7,417.3 Z M786.9,399.6 L786.9,399.2 L786.7,399.3 L786.9,399.6 Z M788.3,376.4 L788.8,376.2 L788.4,376.3 L788.3,376.4 Z M789.7,386.9 L790.0,386.6 L789.6,386.8 L789.7,386.9 Z M763.6,432.6 L763.5,432.2 L763.5,432.7 L763.6,432.6 Z M788.6,386.4 L788.7,386.0 L788.6,386.1 L788.6,386.4 Z M798.6,383.0 L798.6,382.6 L798.4,382.7 L798.6,383.0 Z M789.6,376.2 L789.3,376.0 L789.2,376.2 L789.6,376.2 Z M792.2,387.2 L792.4,386.9 L792.1,387.1 L792.2,387.2 Z M799.8,383.9 L800.0,383.8 L799.8,383.7 L799.8,383.9 Z M795.3,382.4 L795.6,382.3 L795.2,382.2 L795.3,382.4 Z M770.9,424.4 L770.7,424.3 L770.8,424.5 L770.9,424.4 Z M784.1,397.9 L784.2,397.6 L784.0,397.5 L784.1,397.9 Z M774.5,425.0 L774.8,424.8 L774.6,424.8 L774.5,425.0 Z M762.8,432.7 L762.6,432.5 L762.6,432.7 L762.8,432.7 Z M797.9,382.9 L798.0,382.5 L797.8,382.6 L797.9,382.9 Z M786.4,407.0 L786.1,407.0 L786.1,407.2 L786.4,407.0 Z M782.4,393.3 L782.1,393.4 L782.5,393.5 L782.4,393.3 Z M790.6,382.5 L790.5,382.2 L790.3,382.3 L790.6,382.5 Z M789.2,386.6 L789.5,386.4 L789.3,386.3 L789.2,386.6 Z M794.3,375.0 L794.1,374.8 L794.1,375.0 L794.3,375.0 Z M788.1,375.3 L787.6,375.3 L788.1,375.4 L788.1,375.3 Z M772.5,422.2 L772.7,422.3 L772.6,422.1 L772.5,422.2 Z M788.8,387.0 L788.9,386.8 L788.8,386.8 L788.8,387.0 Z M774.4,413.1 L774.5,412.9 L774.4,412.9 L774.4,413.1 Z M800.3,373.3 L800.3,373.1 L800.0,373.2 L800.3,373.3 Z M791.7,388.2 L791.9,388.2 L791.6,388.1 L791.7,388.2 Z M793.5,388.8 L793.5,388.6 L793.3,388.7 L793.5,388.8 Z M764.7,429.5 L764.4,429.5 L764.5,429.7 L764.7,429.5 Z M791.8,377.6 L791.8,377.4 L791.6,377.5 L791.8,377.6 Z M791.4,382.4 L791.3,382.2 L791.1,382.4 L791.4,382.4 Z M790.6,389.3 L790.4,389.5 L790.6,389.5 L790.6,389.3 Z M786.7,398.9 L786.6,399.2 L786.9,399.2 L786.7,398.9 Z M787.8,392.4 L788.0,392.3 L787.9,392.1 L787.8,392.4 Z M787.5,387.5 L787.8,387.5 L787.6,387.4 L787.5,387.5 Z M794.8,373.6 L795.0,373.8 L795.0,373.6 L794.8,373.6 Z M782.3,414.3 L782.3,414.0 L782.2,414.1 L782.3,414.3 Z",
+  "anhui": "M748.8,367.5 L745.1,366.7 L744.4,364.7 L744.3,365.3 L742.6,365.5 L741.7,364.7 L740.4,365.8 L735.4,365.9 L734.1,364.3 L736.8,362.3 L736.4,359.4 L735.5,359.5 L735.0,358.4 L734.1,359.3 L733.2,359.1 L733.7,357.8 L732.9,357.2 L731.3,357.6 L730.3,356.8 L730.2,355.1 L728.4,354.3 L728.9,352.0 L730.6,351.2 L730.7,350.0 L732.9,349.8 L733.9,347.7 L733.7,345.5 L732.2,345.4 L731.7,343.6 L736.8,343.6 L740.2,345.7 L741.6,343.5 L742.1,343.9 L742.4,343.3 L741.7,339.7 L740.3,339.6 L738.7,337.5 L736.2,337.5 L735.6,339.2 L734.5,339.4 L734.7,341.1 L728.5,341.5 L727.3,339.4 L726.4,339.3 L726.1,338.1 L727.5,337.5 L725.9,335.8 L725.9,333.7 L725.3,333.3 L723.1,334.6 L721.5,333.0 L723.3,328.8 L724.2,329.1 L724.3,326.8 L725.5,324.7 L718.2,325.0 L718.5,322.4 L717.7,322.4 L716.3,319.9 L715.4,320.8 L714.5,319.5 L712.9,320.1 L712.0,319.0 L708.6,319.2 L706.6,317.7 L707.0,316.5 L705.8,315.8 L705.7,314.1 L703.5,314.2 L702.3,312.9 L699.3,312.5 L699.7,312.2 L697.0,309.8 L694.5,310.6 L694.0,311.4 L693.2,311.1 L692.5,313.1 L696.0,316.1 L699.5,316.0 L698.6,318.5 L700.5,320.9 L700.4,322.4 L699.3,321.9 L697.1,323.0 L697.1,323.8 L692.5,325.3 L689.7,322.1 L689.7,320.6 L687.6,320.4 L687.0,319.4 L684.4,319.5 L683.3,320.3 L682.6,322.5 L684.0,322.7 L683.7,324.1 L682.9,324.2 L684.1,327.3 L681.2,327.5 L679.3,328.6 L678.8,330.7 L679.6,332.0 L678.7,334.4 L675.7,335.6 L673.7,335.2 L673.4,334.4 L672.1,334.8 L672.6,336.4 L671.9,337.2 L677.0,339.2 L677.0,343.5 L678.6,343.6 L678.7,344.2 L680.4,343.8 L682.9,346.6 L684.6,346.5 L685.2,345.1 L686.5,345.6 L688.6,343.8 L687.4,345.0 L688.1,345.2 L689.0,350.6 L688.5,356.6 L684.8,356.8 L681.8,358.6 L679.8,361.4 L679.9,363.9 L680.9,364.0 L683.2,367.3 L684.5,366.0 L686.4,367.9 L687.9,367.2 L689.0,368.9 L690.9,369.4 L691.2,370.3 L687.9,371.8 L687.8,373.3 L686.5,373.6 L686.1,374.7 L688.6,377.5 L688.3,378.6 L689.1,379.0 L688.1,379.8 L688.5,381.0 L691.0,382.6 L691.2,386.5 L692.2,388.9 L694.2,389.6 L698.9,387.5 L700.0,384.8 L702.1,385.1 L704.6,386.5 L703.4,388.9 L700.5,391.0 L701.7,393.1 L703.6,393.0 L706.1,391.2 L708.1,390.8 L708.5,389.5 L707.4,388.8 L709.6,387.1 L710.7,388.9 L713.2,388.6 L713.5,391.1 L715.3,392.7 L716.7,392.3 L718.1,393.4 L722.9,393.0 L724.6,394.0 L724.6,395.3 L725.7,395.9 L727.6,395.4 L727.5,394.2 L730.2,394.0 L730.6,392.9 L734.6,390.3 L734.7,388.6 L736.9,387.0 L736.5,384.2 L737.0,383.7 L736.2,383.3 L737.5,382.7 L736.8,380.8 L738.0,380.1 L742.5,381.2 L742.7,380.4 L745.2,379.9 L744.1,378.7 L744.1,377.3 L742.7,377.4 L742.6,376.1 L745.0,374.7 L745.7,375.4 L746.6,374.5 L746.5,373.3 L748.1,372.4 L747.7,371.2 L748.9,369.5 L748.8,367.5 Z",
+  "fujian": "M762.0,432.4 L760.6,428.8 L759.4,428.8 L759.0,427.9 L757.1,428.2 L755.8,429.6 L754.9,428.9 L753.9,429.9 L751.2,430.1 L749.9,428.1 L750.2,426.8 L749.0,425.6 L749.0,424.2 L746.8,424.5 L746.3,426.5 L744.3,426.6 L743.0,428.2 L738.5,426.9 L738.0,427.8 L737.1,427.6 L736.4,426.6 L737.1,425.7 L737.1,423.5 L734.1,418.2 L735.5,416.8 L734.8,416.0 L735.7,415.0 L734.4,414.6 L734.2,413.6 L732.6,414.5 L728.5,414.4 L727.5,415.1 L728.5,415.7 L728.2,417.3 L724.6,417.9 L723.9,419.3 L722.4,418.9 L720.1,419.6 L718.3,422.0 L716.0,420.9 L714.7,419.0 L711.8,421.1 L711.4,420.5 L710.5,423.2 L709.5,423.9 L708.1,423.8 L707.9,424.8 L707.1,424.1 L706.3,424.9 L706.6,426.0 L707.9,426.3 L708.4,428.2 L707.8,429.6 L709.0,430.4 L707.0,433.4 L705.2,434.8 L701.3,435.3 L698.9,437.8 L699.1,439.0 L698.3,439.9 L699.2,441.1 L698.8,442.3 L700.4,443.7 L699.9,445.2 L698.4,444.8 L696.4,447.1 L696.3,448.7 L697.7,448.7 L698.0,449.5 L695.9,451.5 L695.9,452.2 L692.1,453.9 L692.9,455.6 L692.1,455.4 L690.9,456.7 L690.0,462.9 L687.6,464.4 L688.8,467.1 L687.9,467.6 L688.7,468.5 L687.9,468.7 L691.5,470.6 L693.1,469.9 L694.1,471.3 L696.4,469.9 L696.8,470.5 L696.1,471.1 L697.9,472.5 L698.6,474.4 L699.7,473.6 L703.0,473.2 L702.3,475.3 L703.7,476.3 L705.1,480.7 L706.2,481.3 L705.1,483.2 L705.9,484.4 L705.6,486.6 L706.8,487.2 L707.0,489.2 L709.4,490.6 L710.3,489.7 L710.1,490.8 L710.9,490.3 L710.8,488.7 L712.0,488.4 L712.4,490.3 L711.5,491.3 L713.4,491.0 L713.2,490.0 L714.2,490.0 L714.8,488.7 L713.3,488.6 L714.5,486.5 L712.9,485.3 L715.9,486.3 L715.9,488.9 L717.9,483.8 L718.9,484.4 L718.5,485.8 L719.4,484.3 L720.9,483.7 L721.8,481.2 L722.0,481.8 L724.8,479.9 L724.3,478.6 L723.4,478.5 L723.5,477.6 L721.0,477.9 L720.9,476.6 L723.2,477.1 L723.6,476.0 L723.0,475.3 L725.5,473.6 L725.7,475.0 L726.5,475.5 L727.2,474.7 L729.4,474.4 L729.8,473.1 L729.8,474.1 L731.8,474.8 L731.8,475.8 L733.3,474.9 L733.1,473.2 L733.9,473.4 L735.2,471.9 L734.4,471.0 L733.2,471.4 L733.4,468.7 L734.2,470.4 L738.5,469.9 L737.2,468.8 L738.9,468.9 L738.4,468.2 L739.0,467.1 L738.4,467.7 L736.5,466.5 L738.2,466.0 L737.7,465.6 L738.4,465.2 L737.0,464.0 L739.3,463.4 L738.3,464.0 L740.0,464.4 L739.2,465.4 L739.8,466.2 L741.3,465.7 L740.4,464.7 L741.0,463.9 L741.5,464.8 L743.2,465.1 L743.5,464.0 L744.7,463.6 L740.8,461.3 L743.0,459.8 L743.0,460.8 L744.3,461.2 L744.5,458.8 L746.2,459.9 L745.9,460.9 L746.8,460.4 L746.7,461.9 L747.9,461.6 L747.3,460.8 L747.9,460.4 L748.4,462.4 L749.3,462.2 L748.5,458.3 L747.6,458.4 L746.2,457.1 L748.4,456.6 L748.8,453.4 L749.8,453.1 L750.3,451.3 L748.9,451.1 L747.4,450.4 L746.8,451.3 L746.6,451.3 L747.7,449.5 L748.6,449.2 L748.5,449.0 L748.5,448.6 L749.5,448.1 L749.0,447.3 L751.7,447.0 L751.6,446.5 L753.4,446.4 L754.1,445.5 L752.7,445.8 L752.4,444.5 L749.7,445.9 L748.8,443.8 L750.9,444.1 L751.2,444.9 L752.2,444.3 L751.2,441.8 L747.9,441.5 L748.7,440.8 L748.6,440.4 L749.1,440.3 L748.9,440.0 L749.0,439.7 L749.3,439.4 L747.8,439.5 L747.8,439.1 L748.1,439.2 L748.3,438.8 L748.7,438.5 L748.9,438.5 L748.7,439.1 L749.3,439.1 L750.5,440.0 L749.9,438.1 L750.8,439.5 L751.1,438.4 L751.7,437.8 L752.3,437.7 L751.5,438.4 L752.6,438.7 L751.5,439.9 L752.4,439.9 L752.8,441.0 L753.8,438.7 L756.2,438.5 L754.2,441.5 L752.5,442.0 L752.3,443.0 L753.1,443.1 L754.4,441.6 L756.9,441.2 L756.7,440.2 L757.4,439.6 L756.5,439.2 L756.9,438.6 L755.9,436.9 L758.7,436.6 L758.2,435.5 L759.3,435.3 L759.1,434.4 L759.7,434.5 L759.2,433.4 L761.1,433.7 L761.7,433.2 L761.2,432.9 L762.1,432.8 L761.3,432.4 L760.8,431.3 L760.1,431.8 L758.6,431.1 L758.3,431.8 L758.1,430.6 L759.5,431.0 L759.7,430.4 L760.0,431.4 L761.0,431.1 L762.0,432.4 Z M751.4,457.3 L749.9,458.1 L750.7,459.6 L749.7,460.1 L751.2,461.5 L751.0,460.8 L752.7,460.2 L751.8,459.8 L751.9,459.1 L753.1,458.7 L751.4,457.9 L751.4,457.3 Z M729.6,476.0 L728.7,476.8 L727.3,476.5 L727.1,477.6 L730.0,477.4 L729.6,476.0 Z M724.7,477.4 L725.6,475.6 L724.2,475.2 L723.6,476.8 L724.7,477.4 Z M746.5,464.0 L745.9,464.6 L747.7,465.2 L748.0,464.5 L746.5,464.0 Z M748.5,449.5 L747.5,450.2 L749.1,450.5 L749.3,450.1 L748.5,449.5 Z M740.9,466.5 L740.6,466.6 L740.7,467.5 L740.9,466.5 Z M751.0,440.6 L749.6,440.4 L749.4,440.7 L749.9,441.1 L751.0,440.6 Z M760.7,435.7 L760.2,436.1 L760.7,436.5 L761.1,436.3 L760.7,435.7 Z M728.5,475.1 L727.3,475.0 L728.5,475.5 L728.5,475.1 Z M748.7,456.9 L747.9,457.3 L747.8,457.5 L748.1,457.6 L748.7,456.9 Z M726.8,477.4 L726.3,477.0 L726.0,477.6 L726.8,477.4 Z M757.1,442.5 L757.5,441.6 L756.9,442.3 L757.1,442.5 Z M749.3,449.3 L748.9,448.7 L748.6,448.7 L749.3,449.3 Z M755.1,447.9 L754.9,447.7 L754.7,448.0 L755.1,447.9 Z M754.4,448.9 L753.5,449.2 L754.1,449.2 L754.4,448.9 Z M750.3,457.5 L749.5,457.2 L749.5,457.3 L750.3,457.5 Z M751.3,441.7 L751.6,441.2 L751.1,441.4 L751.3,441.7 Z M753.8,440.6 L753.5,440.2 L753.4,440.3 L753.8,440.6 Z M755.9,443.4 L755.6,443.0 L755.5,443.5 L755.9,443.4 Z M763.1,445.6 L762.7,445.4 L762.9,445.6 L763.1,445.6 Z M749.3,440.0 L749.3,439.5 L749.1,439.7 L748.9,439.8 L749.0,439.9 L749.3,440.0 Z M750.2,462.1 L750.4,461.7 L750.0,461.9 L750.2,462.1 Z M748.2,439.1 L748.6,438.8 L748.3,438.8 L748.2,439.1 Z M752.9,458.3 L753.3,458.1 L752.9,458.0 L752.9,458.3 Z M749.6,449.5 L749.6,449.2 L749.4,449.4 L749.6,449.5 Z M754.7,452.2 L754.5,452.1 L754.5,452.3 L754.7,452.2 Z M721.5,477.6 L722.2,477.7 L722.2,477.6 L721.5,477.6 Z M759.7,436.3 L760.1,436.2 L759.6,436.2 L759.7,436.3 Z M752.1,440.4 L751.8,440.3 L751.8,440.5 L752.1,440.4 Z M746.6,462.4 L746.6,462.2 L746.3,462.4 L746.6,462.4 Z M749.6,457.1 L749.4,456.9 L749.2,457.2 L749.6,457.1 Z M759.3,436.2 L759.0,436.2 L759.1,436.4 L759.3,436.2 Z M754.2,451.9 L753.8,451.9 L753.9,452.1 L754.2,451.9 Z M739.2,465.1 L739.0,464.9 L739.0,465.1 L739.2,465.1 Z M723.4,477.0 L723.7,477.0 L723.5,476.9 L723.4,477.0 Z M757.4,442.8 L757.3,442.6 L757.1,442.9 L757.4,442.8 Z M754.7,447.1 L754.9,447.1 L754.8,446.9 L754.7,447.1 Z M749.4,461.2 L749.6,461.0 L749.4,460.9 L749.4,461.2 Z M747.1,463.6 L747.2,463.3 L747.0,463.5 L747.1,463.6 Z",
+  "jiangxi": "M725.6,395.9 L724.6,395.3 L724.6,394.0 L722.9,393.0 L718.1,393.4 L716.7,392.3 L715.0,392.6 L714.8,391.6 L713.5,391.1 L713.2,388.6 L710.7,388.9 L709.6,387.1 L707.4,388.8 L708.5,389.5 L708.1,390.8 L706.1,391.2 L703.6,393.0 L701.7,393.1 L700.5,391.0 L703.4,388.9 L704.7,386.9 L700.4,384.7 L699.3,385.5 L698.9,387.5 L694.2,389.6 L692.6,388.8 L688.9,390.6 L684.8,388.5 L682.0,388.6 L680.5,391.3 L678.4,392.2 L675.6,391.2 L675.9,392.7 L676.6,392.7 L676.3,394.0 L673.7,393.0 L672.9,393.5 L673.1,394.1 L672.0,393.7 L671.5,394.6 L672.0,395.2 L672.6,394.4 L672.9,394.8 L672.0,395.9 L669.8,396.4 L668.2,396.0 L665.8,397.1 L661.9,396.6 L661.6,398.5 L659.0,398.9 L656.7,400.8 L656.9,403.1 L657.6,403.1 L658.8,405.1 L660.0,405.1 L659.7,408.8 L658.9,409.6 L661.0,410.8 L660.5,411.7 L661.7,413.0 L659.2,415.8 L657.4,416.2 L657.9,418.2 L655.3,418.6 L653.4,419.9 L653.7,422.0 L651.1,424.7 L650.7,426.2 L651.5,426.6 L651.3,429.4 L655.4,429.1 L653.7,433.2 L656.3,436.0 L654.8,438.5 L655.3,440.8 L659.2,442.1 L658.9,444.8 L658.0,445.4 L658.0,447.2 L656.6,448.8 L660.4,448.0 L661.3,448.5 L657.6,451.3 L657.9,453.3 L656.1,456.0 L657.4,458.7 L656.5,460.5 L658.2,461.5 L658.2,463.8 L659.8,462.8 L663.7,462.7 L666.2,461.0 L669.6,463.7 L668.5,464.7 L669.4,466.0 L666.6,466.6 L664.3,468.4 L662.9,472.1 L660.2,473.0 L660.4,473.7 L663.4,474.7 L664.5,476.3 L668.3,474.7 L669.0,475.6 L669.7,474.2 L671.6,475.1 L672.3,473.4 L674.9,472.8 L675.4,473.4 L678.3,471.9 L679.6,472.3 L680.4,471.3 L682.3,472.5 L683.1,474.2 L684.7,474.4 L684.9,475.3 L687.4,475.0 L686.0,472.3 L687.1,469.4 L688.2,470.1 L687.9,468.5 L688.7,468.5 L688.0,467.9 L688.8,467.1 L687.6,464.4 L690.0,462.9 L690.9,456.7 L692.1,455.4 L692.9,455.6 L692.1,453.9 L695.9,452.2 L695.9,451.5 L698.0,449.5 L697.7,448.7 L696.3,448.7 L696.4,447.1 L698.4,444.8 L699.7,445.4 L700.3,443.9 L698.8,442.3 L699.2,441.1 L698.3,439.9 L699.1,439.0 L698.9,437.8 L701.3,435.3 L705.2,434.8 L708.9,430.7 L707.8,429.6 L708.4,428.2 L707.7,426.0 L706.6,426.0 L706.5,424.4 L707.8,424.8 L708.1,423.8 L709.5,423.9 L711.2,422.4 L710.8,420.9 L711.5,420.5 L711.8,421.1 L714.7,419.0 L716.0,420.9 L718.3,422.0 L720.1,419.6 L722.4,418.9 L723.9,419.3 L724.6,417.9 L728.2,417.3 L728.5,415.7 L727.5,415.1 L730.1,413.5 L729.6,412.0 L730.2,411.0 L729.2,410.6 L729.5,407.9 L728.7,405.8 L727.3,405.1 L726.9,403.7 L725.7,403.9 L726.2,403.3 L724.5,402.1 L724.1,402.5 L723.0,400.8 L723.7,397.6 L725.2,397.8 L725.6,395.9 Z",
+  "shandong": "M742.6,302.0 L745.1,302.6 L745.4,299.7 L746.9,298.6 L747.4,299.1 L749.3,294.3 L750.7,293.9 L751.6,294.5 L752.0,293.4 L752.9,294.1 L754.1,292.4 L753.6,291.6 L755.1,292.3 L756.1,289.6 L758.4,288.6 L757.8,289.5 L759.9,288.0 L759.1,287.3 L758.2,287.7 L758.9,286.8 L756.7,286.1 L757.1,284.8 L758.4,284.1 L759.8,284.7 L760.0,283.5 L761.0,284.9 L759.6,286.7 L759.9,286.9 L766.4,285.6 L765.5,283.0 L765.6,282.2 L766.8,282.3 L766.4,280.9 L768.2,280.0 L769.2,281.6 L769.7,280.3 L770.6,280.0 L770.7,278.7 L768.1,278.0 L768.9,277.1 L771.5,278.2 L774.6,276.4 L777.6,276.2 L777.4,275.6 L778.9,275.1 L778.8,274.3 L780.5,273.9 L779.1,275.0 L781.7,275.6 L781.4,275.2 L781.3,274.3 L781.6,274.1 L787.1,271.9 L787.7,271.9 L788.1,272.9 L790.7,270.9 L789.8,272.4 L790.6,272.8 L790.4,273.9 L793.3,274.0 L794.6,273.3 L794.4,272.6 L795.8,273.0 L796.5,270.7 L794.6,271.0 L794.7,269.5 L796.8,268.9 L796.6,268.3 L797.5,267.9 L796.5,266.3 L798.8,264.6 L795.5,265.1 L795.2,264.3 L792.4,264.6 L791.3,263.8 L790.2,264.3 L789.4,263.0 L790.0,262.6 L788.6,262.2 L786.9,263.7 L780.5,264.2 L777.5,262.4 L777.5,261.2 L774.1,261.8 L773.4,261.3 L773.4,259.7 L771.7,259.7 L769.8,257.9 L767.1,257.8 L758.6,260.1 L760.3,260.8 L758.4,261.6 L759.0,262.3 L757.6,263.4 L752.5,265.2 L753.3,267.1 L750.9,269.3 L748.4,268.9 L747.9,270.5 L747.7,269.3 L746.4,269.9 L745.0,269.4 L744.1,270.2 L742.8,269.9 L743.3,268.0 L741.7,268.2 L741.8,267.4 L740.4,267.9 L737.8,265.7 L736.7,266.0 L738.9,265.2 L737.4,265.1 L737.2,262.8 L739.2,259.5 L741.7,259.6 L743.0,260.6 L741.7,259.1 L743.6,258.7 L740.0,258.6 L740.2,256.4 L738.8,255.8 L737.9,253.3 L735.6,252.6 L735.3,253.8 L732.8,253.1 L730.9,254.6 L730.5,253.4 L725.0,252.7 L725.2,252.1 L722.0,251.8 L720.3,250.6 L717.6,253.7 L715.4,253.9 L713.3,257.4 L702.9,257.5 L697.1,263.6 L695.4,261.9 L694.7,262.3 L694.5,263.6 L693.6,263.5 L694.5,264.7 L693.8,265.4 L689.6,265.8 L689.5,267.4 L686.3,271.5 L686.2,272.7 L684.8,274.4 L681.5,275.3 L678.3,279.9 L679.5,282.6 L680.6,282.4 L681.6,284.4 L681.0,287.6 L679.5,288.3 L679.2,291.1 L691.6,285.9 L690.7,288.3 L688.5,288.4 L687.7,290.0 L685.7,290.5 L685.0,291.8 L682.0,292.2 L679.3,295.1 L679.5,296.0 L674.0,298.2 L672.6,300.9 L671.3,301.3 L671.8,302.6 L670.8,302.9 L671.4,303.5 L670.9,303.9 L671.9,303.7 L672.4,304.6 L675.6,304.0 L677.4,304.9 L676.8,305.5 L677.9,305.6 L677.7,306.7 L678.9,306.4 L680.7,307.3 L681.0,309.6 L682.4,311.0 L684.8,311.4 L685.2,310.7 L687.2,311.3 L690.0,310.4 L694.0,311.4 L696.1,310.1 L695.9,308.2 L697.2,305.8 L700.2,305.1 L702.7,305.5 L702.7,304.5 L705.7,306.2 L707.5,309.0 L707.1,309.8 L708.3,309.9 L708.7,312.2 L710.1,313.2 L710.8,311.2 L712.3,310.9 L714.1,312.8 L715.8,312.9 L717.3,311.5 L719.1,311.9 L719.2,309.8 L721.9,309.3 L724.1,309.7 L723.7,311.1 L725.5,311.6 L724.5,312.5 L725.8,314.3 L729.1,313.4 L729.3,310.5 L731.1,308.8 L733.5,309.4 L735.1,308.7 L734.0,308.2 L736.4,305.1 L736.5,303.6 L740.7,303.2 L740.8,302.5 L742.6,302.0 Z M767.3,256.2 L766.1,255.1 L767.3,256.7 L767.3,256.2 Z M781.1,263.9 L781.5,263.4 L780.6,264.0 L781.1,263.9 Z M767.7,252.3 L767.2,252.0 L767.0,251.7 L767.7,252.3 Z M768.5,250.1 L768.5,249.8 L768.1,250.1 L768.5,250.1 Z M757.5,291.8 L758.0,291.7 L757.7,291.4 L757.5,291.8 Z M765.2,255.8 L764.7,255.5 L765.0,255.8 L765.2,255.8 Z M790.6,263.0 L790.2,263.1 L790.7,263.1 L790.6,263.0 Z M769.6,248.7 L769.9,248.4 L769.6,248.6 L769.6,248.7 Z M762.4,258.5 L762.0,258.5 L762.3,258.7 L762.4,258.5 Z",
+  "henan": "M681.0,287.6 L681.1,284.8 L678.8,286.3 L677.8,284.6 L675.8,284.3 L674.7,284.8 L673.9,286.6 L672.7,286.8 L672.3,285.4 L667.1,285.7 L663.1,283.5 L658.5,283.2 L657.9,281.9 L656.0,282.6 L653.5,281.7 L652.6,284.7 L651.9,284.9 L652.8,285.5 L651.9,287.1 L652.6,287.9 L651.6,288.1 L652.0,290.4 L650.7,291.2 L651.4,293.7 L650.2,293.7 L649.5,295.6 L646.3,296.2 L646.2,297.2 L644.3,296.8 L643.3,298.7 L641.2,298.2 L641.0,299.4 L636.6,301.0 L635.3,299.7 L635.3,300.3 L634.1,300.6 L626.0,299.5 L625.9,303.4 L622.0,303.0 L619.6,304.3 L619.8,304.9 L618.0,306.7 L611.3,307.2 L608.3,309.0 L607.5,308.6 L606.0,310.4 L604.8,309.8 L603.3,310.8 L598.7,310.7 L598.5,312.1 L600.8,314.9 L599.5,315.8 L599.7,316.5 L603.0,317.8 L602.1,320.1 L602.6,319.9 L603.5,321.3 L602.1,322.3 L605.2,323.9 L606.1,325.9 L608.9,327.4 L609.3,331.4 L608.5,332.4 L609.8,333.7 L609.4,334.3 L610.1,333.8 L611.7,335.0 L611.4,336.2 L612.7,336.2 L613.3,337.1 L612.8,338.8 L613.6,338.6 L615.5,340.9 L616.3,340.6 L615.8,341.3 L617.9,343.5 L620.4,343.3 L630.3,347.9 L633.9,346.5 L637.2,347.6 L639.1,346.8 L641.1,347.2 L641.8,346.3 L643.8,347.0 L644.7,346.1 L648.2,348.8 L649.9,347.8 L650.4,348.3 L651.8,346.5 L652.9,346.4 L653.8,347.4 L653.2,349.1 L654.0,350.2 L653.0,351.2 L654.1,352.7 L653.5,353.3 L654.5,353.8 L654.9,355.6 L656.8,355.6 L657.3,357.3 L660.4,355.6 L662.4,357.3 L664.8,357.7 L667.0,357.1 L666.7,360.5 L668.0,360.1 L671.1,362.1 L673.3,361.4 L673.7,361.9 L674.1,361.0 L675.3,361.3 L675.8,359.8 L676.5,359.7 L677.5,360.7 L677.3,362.7 L678.0,363.3 L679.8,363.0 L679.8,361.4 L682.3,358.1 L684.8,356.8 L688.5,356.6 L689.0,350.6 L688.1,345.2 L687.4,345.0 L688.6,343.8 L686.5,345.6 L685.2,345.1 L684.6,346.5 L682.9,346.6 L680.4,343.8 L678.7,344.2 L678.6,343.6 L677.0,343.5 L677.0,339.2 L671.9,337.2 L672.6,336.4 L672.1,334.8 L673.4,334.4 L673.7,335.2 L675.7,335.6 L678.7,334.4 L679.6,332.0 L678.8,330.7 L679.3,328.6 L681.2,327.5 L684.1,327.3 L682.9,324.2 L683.7,324.1 L684.0,322.7 L682.6,322.5 L683.3,320.3 L684.4,319.5 L687.0,319.4 L687.6,320.4 L689.7,320.6 L689.7,322.1 L692.5,325.3 L697.1,323.8 L697.1,323.0 L699.1,322.0 L700.5,322.1 L700.5,320.9 L698.6,318.5 L699.5,316.0 L696.0,316.1 L695.6,315.2 L693.3,314.2 L692.5,313.1 L693.2,311.1 L690.0,310.4 L687.2,311.3 L685.2,310.7 L684.8,311.4 L682.4,311.0 L681.0,309.6 L680.7,307.3 L678.9,306.4 L677.7,306.7 L677.9,305.6 L676.8,305.5 L677.4,304.9 L675.6,304.0 L672.4,304.6 L671.9,303.7 L670.9,303.9 L671.4,303.5 L670.8,302.9 L671.9,302.3 L671.3,301.3 L672.6,300.9 L674.3,298.0 L679.5,296.0 L679.3,295.1 L682.0,292.2 L685.0,291.8 L685.7,290.5 L687.7,290.0 L688.5,288.4 L690.7,288.3 L691.5,286.2 L681.9,289.5 L679.6,291.3 L679.5,288.3 L681.0,287.6 Z",
+  "hubei": "M608.7,332.7 L606.1,333.5 L604.1,335.3 L602.2,334.3 L602.1,333.0 L601.2,332.7 L600.2,334.0 L596.3,334.3 L595.2,333.4 L592.3,333.6 L586.5,332.4 L586.2,333.1 L584.8,332.9 L583.5,334.4 L589.3,335.8 L589.1,338.8 L592.4,338.7 L595.2,340.7 L595.1,342.1 L595.9,342.9 L595.0,343.6 L594.0,343.1 L593.1,344.3 L591.4,343.6 L586.5,343.4 L586.7,344.4 L585.3,345.4 L584.3,348.4 L586.2,349.9 L585.8,352.8 L586.5,354.1 L585.8,355.0 L586.7,356.2 L585.8,357.7 L588.3,358.2 L588.3,360.7 L592.1,361.3 L591.7,361.9 L594.8,363.2 L595.8,367.0 L594.5,368.3 L595.4,369.9 L593.9,372.8 L592.7,371.5 L590.8,371.2 L587.0,373.5 L585.7,375.4 L583.8,375.9 L582.0,378.0 L581.6,375.8 L578.8,377.4 L577.6,376.2 L578.2,375.5 L577.0,375.3 L573.6,377.9 L572.1,377.9 L570.8,376.3 L569.5,378.1 L566.8,378.2 L566.6,379.8 L569.6,381.8 L568.5,384.9 L568.5,388.1 L567.1,388.0 L566.0,388.9 L566.9,389.0 L567.2,390.2 L568.3,390.7 L569.8,388.3 L570.8,388.4 L571.6,391.2 L572.4,391.9 L572.7,391.0 L572.8,392.0 L573.5,391.4 L574.5,392.0 L574.9,393.0 L574.1,394.6 L575.4,395.6 L575.0,397.0 L577.5,395.8 L578.7,399.6 L580.8,400.4 L580.6,398.7 L582.1,397.6 L581.8,396.4 L583.3,393.7 L583.9,393.9 L584.7,392.2 L587.8,392.4 L589.0,389.9 L594.7,389.4 L598.6,392.0 L600.1,390.7 L601.9,390.6 L603.0,389.7 L600.8,387.3 L601.5,386.3 L600.7,385.2 L603.1,384.7 L604.6,385.3 L604.6,384.2 L605.9,383.9 L607.6,384.2 L607.7,385.0 L612.7,385.3 L615.4,387.5 L621.6,387.4 L625.9,389.9 L626.1,391.2 L628.9,391.7 L628.8,392.3 L629.9,392.8 L629.5,394.0 L632.2,392.0 L636.0,392.7 L639.5,389.4 L640.2,391.3 L641.8,389.9 L639.9,392.2 L640.3,394.5 L642.2,393.8 L642.9,395.2 L650.5,388.5 L650.0,390.9 L652.0,391.2 L653.3,392.7 L651.6,394.0 L653.5,395.0 L652.0,396.2 L651.1,398.2 L652.5,398.7 L652.4,401.0 L653.0,400.6 L653.4,401.4 L654.5,400.7 L655.8,401.9 L659.0,398.9 L661.6,398.5 L661.9,396.6 L665.8,397.1 L668.2,396.0 L669.8,396.4 L672.0,395.9 L672.9,394.8 L672.6,394.4 L672.0,395.2 L671.5,394.6 L672.0,393.7 L673.1,394.1 L672.9,393.5 L673.7,393.0 L676.3,394.0 L676.6,392.7 L675.9,392.7 L675.6,391.2 L678.4,392.2 L680.5,391.3 L682.0,388.6 L684.8,388.5 L688.9,390.6 L692.2,388.9 L691.2,386.5 L691.0,382.6 L688.5,381.0 L688.1,379.8 L689.1,379.0 L688.3,378.6 L688.6,377.5 L686.1,374.7 L686.5,373.6 L687.8,373.3 L687.9,371.8 L691.2,370.3 L690.9,369.4 L689.0,368.9 L688.1,367.3 L686.4,367.9 L684.2,366.0 L683.2,367.3 L680.9,364.0 L679.9,363.9 L680.1,363.2 L678.0,363.3 L677.3,362.7 L677.5,360.7 L676.5,359.7 L675.8,359.8 L675.3,361.3 L674.1,361.0 L673.7,361.9 L673.3,361.4 L671.1,362.1 L668.0,360.1 L666.6,360.4 L667.0,357.1 L664.8,357.7 L662.4,357.3 L660.4,355.6 L657.3,357.3 L656.8,355.6 L654.9,355.6 L654.5,353.8 L653.5,353.3 L654.1,352.7 L653.0,351.2 L654.0,350.2 L653.2,349.1 L653.8,347.4 L652.9,346.4 L651.8,346.5 L650.4,348.3 L649.9,347.8 L648.2,348.8 L644.7,346.1 L643.8,347.0 L641.8,346.3 L641.1,347.2 L639.1,346.8 L637.2,347.6 L633.9,346.5 L630.3,347.9 L620.4,343.3 L617.9,343.5 L615.8,341.3 L616.4,341.1 L616.3,340.6 L615.5,340.9 L613.6,338.6 L612.8,338.8 L612.8,336.3 L611.4,336.2 L611.7,335.0 L610.1,333.8 L609.4,334.3 L609.8,333.7 L608.7,332.7 Z M640.0,389.6 L639.9,389.3 L640.3,389.7 L640.0,389.6 Z M643.4,395.3 L643.1,395.2 L643.2,395.5 L643.4,395.3 Z",
+  "hunan": "M656.6,401.6 L655.8,401.9 L654.5,400.7 L653.4,401.4 L653.0,400.6 L652.4,401.0 L652.5,398.7 L651.1,398.0 L653.5,395.0 L651.5,393.8 L653.3,392.7 L652.0,391.2 L650.1,391.2 L650.5,388.5 L642.6,395.3 L642.2,393.8 L640.3,394.5 L639.8,392.5 L641.7,389.7 L640.2,391.3 L640.1,389.8 L639.2,389.5 L636.0,392.7 L632.2,392.0 L629.5,394.0 L629.9,392.8 L628.8,392.3 L628.9,391.7 L626.1,391.2 L625.9,389.9 L621.6,387.4 L615.4,387.5 L612.7,385.3 L607.7,385.0 L607.6,384.2 L606.3,383.9 L604.6,384.2 L604.8,385.1 L604.0,385.4 L603.1,384.7 L601.1,385.0 L600.5,385.7 L601.5,386.3 L600.8,387.3 L603.0,389.7 L601.1,391.0 L600.1,390.7 L598.6,392.0 L594.7,389.4 L589.6,389.7 L588.5,390.3 L587.8,392.4 L584.7,392.2 L583.9,393.9 L583.3,393.7 L581.8,396.4 L582.1,397.6 L580.6,398.7 L580.8,400.4 L580.0,400.5 L581.5,401.6 L580.1,404.3 L580.2,406.0 L581.2,406.6 L579.3,408.6 L581.2,408.5 L581.5,409.2 L580.6,411.1 L580.8,413.7 L582.8,414.4 L581.1,418.2 L582.5,418.2 L581.2,419.5 L581.8,422.4 L584.0,424.0 L583.8,425.8 L581.1,427.3 L581.1,428.2 L578.6,427.8 L578.0,429.6 L574.8,431.7 L574.5,433.3 L573.0,433.7 L574.5,435.1 L576.8,433.4 L578.4,433.1 L578.0,434.0 L579.0,434.1 L580.3,432.7 L584.0,432.9 L583.8,433.8 L584.8,434.2 L585.4,435.9 L583.4,437.0 L583.4,437.4 L584.7,437.1 L584.8,439.2 L583.9,438.9 L581.0,440.2 L583.0,442.7 L580.8,446.1 L581.9,447.2 L583.9,446.4 L583.4,447.5 L584.7,449.4 L583.6,449.9 L583.7,450.6 L585.0,451.6 L586.6,450.7 L588.1,451.5 L587.6,453.5 L589.6,453.5 L589.2,451.3 L590.5,451.0 L592.0,448.2 L594.1,448.8 L593.7,450.8 L595.1,451.2 L595.6,450.4 L596.9,452.1 L597.8,451.9 L598.7,449.9 L600.6,448.8 L602.5,446.1 L604.7,446.3 L605.0,447.5 L607.6,447.3 L608.4,445.2 L609.5,446.3 L613.4,447.1 L613.1,450.5 L612.0,452.2 L612.9,453.7 L614.3,453.0 L616.8,453.7 L615.7,454.3 L615.9,455.3 L613.8,456.1 L614.4,458.0 L613.7,460.5 L610.4,463.3 L610.6,464.4 L608.8,465.2 L608.0,467.2 L608.7,469.1 L609.5,469.1 L610.4,468.9 L610.5,467.3 L613.1,465.5 L614.3,466.3 L615.4,465.8 L615.6,467.2 L616.5,467.7 L615.8,468.4 L616.7,471.2 L616.1,473.4 L618.1,473.7 L620.3,471.4 L625.5,472.1 L627.8,470.2 L627.9,469.1 L627.0,468.4 L628.2,464.8 L635.8,465.7 L637.7,469.6 L640.9,469.2 L641.5,466.6 L640.7,465.6 L641.8,464.7 L641.1,463.9 L639.2,463.9 L638.9,462.5 L640.0,463.1 L643.4,461.1 L643.7,459.8 L645.2,459.5 L648.5,462.0 L650.1,461.9 L650.6,462.7 L653.3,462.0 L654.6,462.5 L657.2,459.2 L656.1,456.0 L657.9,453.3 L657.6,451.3 L658.2,450.2 L661.2,449.0 L660.4,448.0 L656.6,448.8 L658.0,447.2 L658.0,445.4 L658.9,444.8 L659.2,442.1 L655.3,440.8 L654.8,438.5 L656.3,436.0 L653.7,433.2 L655.4,429.1 L651.3,429.4 L651.5,426.6 L650.7,426.4 L651.1,424.7 L653.7,422.0 L653.4,419.9 L655.3,418.6 L657.9,418.2 L657.4,416.2 L659.2,415.8 L661.7,413.0 L660.5,411.7 L661.0,410.8 L658.9,409.6 L659.7,408.8 L660.0,405.1 L658.8,405.1 L657.6,403.1 L657.1,403.4 L656.6,401.6 Z M585.1,439.4 L586.0,439.1 L585.2,439.8 L585.1,439.4 Z M643.4,395.3 L643.2,395.5 L643.1,395.2 L643.4,395.3 Z M639.9,389.3 L640.0,389.6 L640.3,389.7 L639.9,389.3 Z",
+  "guangdong": "M601.8,544.4 L602.0,543.8 L601.6,544.4 L601.8,544.4 Z M599.5,540.0 L599.3,539.9 L599.4,540.2 L599.5,540.0 Z M598.7,538.8 L598.3,538.7 L598.6,539.0 L598.7,538.8 Z M701.9,538.4 L701.6,538.2 L701.5,538.3 L701.9,538.4 Z M599.6,538.7 L599.3,538.3 L599.2,538.7 L599.6,538.7 Z M702.5,537.2 L704.3,537.8 L704.4,538.6 L702.2,540.0 L704.0,540.2 L705.1,538.9 L704.8,537.4 L702.5,537.2 Z M602.2,534.3 L601.6,535.1 L601.8,535.6 L603.0,534.9 L602.2,534.3 Z M596.6,534.1 L596.0,533.8 L595.9,534.4 L595.9,534.4 L596.6,534.1 Z M689.8,534.8 L689.8,534.0 L688.9,533.6 L689.0,534.3 L689.8,534.8 Z M599.2,531.9 L597.7,532.4 L596.8,534.2 L600.0,533.5 L601.1,534.7 L601.6,532.5 L599.6,532.6 L599.2,531.9 Z M599.4,531.9 L599.3,531.6 L599.1,531.7 L599.4,531.9 Z M690.7,531.6 L689.4,531.4 L689.1,532.1 L690.6,533.1 L690.7,531.6 Z M599.7,531.0 L599.5,530.8 L599.4,531.0 L599.7,531.0 Z M602.7,530.1 L599.6,530.7 L601.9,531.9 L602.7,530.1 Z M639.5,523.7 L639.3,523.4 L639.2,523.4 L639.5,523.7 Z M625.4,523.1 L622.5,522.8 L622.0,524.4 L625.4,523.1 Z M632.4,522.8 L632.6,522.2 L632.1,522.7 L632.4,522.8 Z M621.9,522.2 L621.7,522.1 L621.7,522.4 L621.9,522.2 Z M635.7,521.9 L634.6,522.1 L633.7,523.7 L635.7,523.1 L635.7,521.9 Z M638.9,520.8 L636.6,522.0 L637.8,522.6 L636.9,523.4 L637.6,524.2 L638.9,520.8 Z M644.5,519.3 L643.5,519.2 L643.6,519.8 L644.5,519.3 Z M641.6,519.5 L642.0,519.0 L641.4,519.2 L641.6,519.5 Z M643.3,518.7 L643.8,518.4 L643.7,518.1 L643.5,518.2 L643.3,518.7 Z M653.5,518.0 L652.9,517.9 L653.0,518.3 L653.5,518.0 Z M652.4,518.1 L652.5,517.7 L652.3,517.9 L652.4,518.1 Z M653.9,517.2 L653.3,517.2 L653.7,517.7 L653.9,517.2 Z M660.0,517.4 L660.3,517.1 L659.8,517.3 L660.0,517.4 Z M661.0,516.9 L660.5,517.2 L661.1,517.0 L661.0,516.9 Z M653.1,516.8 L652.6,516.6 L652.7,516.9 L653.1,516.8 Z M662.3,516.5 L662.4,516.2 L661.2,516.6 L662.3,516.5 Z M658.4,515.4 L658.0,515.5 L658.4,515.6 L658.4,515.4 Z M655.7,515.2 L655.9,515.1 L655.7,515.1 L655.7,515.2 Z M654.6,515.1 L654.8,514.8 L654.6,514.7 L654.6,515.1 Z M650.6,513.8 L650.8,513.6 L650.6,513.6 L650.6,513.8 Z M654.4,510.2 L654.1,510.2 L654.6,510.4 L654.4,510.2 Z M651.9,509.9 L651.3,510.1 L651.3,510.7 L651.8,510.6 L651.9,509.9 Z M668.1,509.4 L667.7,509.6 L668.1,509.6 L668.1,509.4 Z M652.4,506.5 L650.8,505.3 L652.6,507.6 L652.4,506.5 Z M672.9,505.5 L672.8,505.1 L672.7,505.3 L672.9,505.5 Z M708.3,492.9 L706.7,493.6 L706.0,493.1 L705.3,493.8 L708.3,494.3 L708.3,492.9 Z M707.5,491.3 L707.3,491.3 L707.6,491.5 L707.5,491.3 Z M706.9,491.3 L706.6,491.2 L706.8,491.4 L706.9,491.3 Z M658.2,461.5 L655.7,460.7 L654.6,462.5 L653.3,462.0 L650.8,462.8 L646.3,460.6 L646.1,459.6 L643.7,459.8 L643.4,461.1 L641.6,462.3 L640.0,463.1 L638.9,462.5 L639.2,463.9 L641.1,463.9 L641.8,464.7 L640.7,465.6 L641.5,466.6 L640.9,467.4 L641.5,468.7 L639.2,469.6 L637.7,469.6 L635.8,465.7 L628.1,464.9 L627.0,468.4 L627.9,469.1 L627.8,470.2 L624.0,473.1 L624.0,474.5 L625.1,475.5 L624.8,476.7 L626.0,478.3 L624.9,480.0 L623.1,480.5 L624.1,484.6 L622.1,485.7 L621.9,487.4 L619.4,487.0 L618.8,488.7 L619.6,489.2 L618.8,490.2 L616.7,490.4 L616.3,492.5 L615.3,493.0 L614.5,496.2 L615.3,498.1 L614.9,499.2 L615.8,500.1 L614.7,501.2 L614.6,502.5 L612.4,504.8 L609.8,505.1 L610.2,505.8 L609.7,506.4 L605.5,507.9 L604.9,507.5 L604.6,509.4 L603.6,509.3 L605.4,512.3 L603.2,513.1 L603.6,514.2 L602.8,514.6 L601.7,513.8 L600.5,514.7 L599.6,513.7 L598.7,514.3 L598.2,513.9 L598.9,518.8 L592.4,519.0 L590.9,522.8 L589.2,523.1 L588.8,522.5 L588.4,523.6 L589.3,525.8 L591.2,525.8 L591.5,526.5 L591.3,527.6 L588.7,527.8 L589.0,529.6 L587.4,531.5 L587.9,532.5 L587.2,535.1 L588.7,536.7 L588.9,538.3 L589.6,538.2 L588.4,539.0 L589.7,540.1 L589.8,541.6 L592.8,543.0 L592.3,543.9 L591.1,542.8 L590.6,543.3 L591.4,544.3 L591.3,546.2 L592.4,545.1 L594.6,546.0 L597.7,545.6 L601.1,542.9 L600.6,540.7 L599.9,540.7 L599.1,540.0 L599.5,539.4 L599.8,540.3 L600.5,540.3 L600.1,538.8 L599.2,539.2 L597.5,538.8 L598.1,537.5 L598.9,538.1 L598.9,536.4 L595.9,536.0 L595.3,534.8 L595.8,531.7 L596.2,532.9 L596.7,532.1 L599.2,531.1 L598.9,527.2 L599.9,528.4 L599.9,530.4 L602.9,529.8 L604.7,527.2 L607.1,527.1 L610.2,525.8 L608.8,525.5 L609.4,524.9 L610.5,525.9 L613.3,525.3 L613.2,526.6 L616.2,524.3 L616.6,525.3 L619.3,525.0 L620.2,523.7 L621.6,523.4 L621.7,521.9 L620.4,521.1 L621.2,520.8 L622.4,521.3 L622.4,522.5 L625.6,520.5 L627.6,520.3 L629.2,522.0 L631.6,521.4 L631.8,520.0 L631.1,517.3 L631.2,516.7 L631.7,518.7 L632.6,517.9 L633.1,518.0 L631.9,518.6 L632.1,520.1 L634.3,521.1 L637.8,518.1 L638.6,517.9 L640.2,519.5 L641.8,517.9 L641.6,515.2 L642.7,514.7 L642.8,513.4 L643.4,513.5 L643.1,516.1 L645.6,519.2 L645.7,516.1 L646.1,516.9 L647.8,516.9 L648.1,516.0 L647.2,514.7 L648.4,514.3 L649.4,516.1 L650.3,515.9 L649.8,514.3 L651.5,511.0 L650.5,510.7 L650.6,507.9 L651.5,508.8 L650.6,507.6 L651.0,507.1 L651.6,507.9 L652.0,507.3 L650.4,504.8 L653.6,505.0 L655.3,508.5 L655.7,508.2 L655.7,509.8 L656.8,508.6 L658.5,508.8 L663.9,507.0 L666.0,509.7 L667.7,508.8 L665.7,508.0 L667.2,506.3 L665.7,506.4 L666.2,505.5 L666.9,505.8 L666.7,505.2 L670.5,503.5 L671.0,504.1 L669.7,504.9 L669.5,507.1 L671.8,507.3 L672.3,508.1 L673.3,506.0 L671.7,504.7 L672.8,504.8 L673.6,505.7 L674.6,504.2 L676.1,503.8 L676.7,504.4 L676.7,503.6 L678.8,502.8 L677.8,504.2 L680.5,504.2 L680.4,504.8 L679.5,504.7 L679.5,505.4 L682.9,506.3 L683.5,504.7 L682.7,505.4 L682.4,504.4 L683.7,502.9 L686.3,503.4 L687.1,504.9 L690.7,503.2 L691.6,503.7 L694.8,501.4 L698.2,501.6 L699.2,500.4 L698.7,498.8 L699.5,497.7 L700.6,498.0 L701.9,496.4 L702.9,497.3 L702.3,495.7 L704.0,493.8 L704.5,491.6 L706.1,492.4 L706.1,490.4 L707.5,490.6 L707.7,491.7 L709.4,490.6 L707.0,489.2 L706.8,487.2 L705.6,486.6 L705.9,484.4 L705.0,482.6 L706.2,481.3 L705.1,480.7 L703.7,476.3 L702.3,475.3 L703.0,473.2 L699.7,473.6 L698.6,474.4 L697.9,472.5 L696.1,471.1 L696.8,470.5 L696.4,469.9 L694.1,471.3 L693.1,469.9 L691.5,470.6 L688.2,468.9 L688.2,470.1 L687.1,469.4 L686.1,471.3 L687.1,475.1 L684.9,475.3 L684.7,474.4 L683.1,474.2 L682.3,472.5 L680.4,471.3 L679.6,472.3 L678.3,471.9 L675.4,473.4 L674.9,472.8 L672.3,473.4 L671.6,475.1 L669.7,474.2 L669.0,475.6 L668.3,474.7 L664.5,476.3 L663.4,474.7 L660.4,473.7 L660.2,473.0 L662.9,472.1 L663.9,468.7 L666.6,466.6 L669.4,466.0 L668.5,464.7 L669.6,463.4 L666.2,461.0 L663.7,462.7 L659.8,462.8 L658.2,463.8 L658.2,461.5 Z",
+  "guangxi": "M625.4,472.2 L620.3,471.4 L618.1,473.7 L616.1,473.4 L616.7,471.2 L615.8,468.4 L616.5,467.7 L615.1,465.8 L614.3,466.3 L613.1,465.5 L610.5,467.3 L610.4,468.9 L608.7,469.1 L608.0,467.2 L608.8,465.2 L610.6,464.4 L610.4,463.3 L613.5,460.8 L614.4,458.0 L613.8,456.1 L615.9,455.3 L615.7,454.3 L616.8,453.7 L614.3,453.0 L612.9,453.7 L612.0,452.0 L613.1,450.5 L613.5,447.4 L609.5,446.3 L608.4,445.2 L607.6,447.3 L605.0,447.5 L604.7,446.3 L602.5,446.1 L600.6,448.8 L598.7,449.9 L597.5,452.1 L596.6,452.0 L595.6,450.4 L595.1,451.2 L593.7,450.8 L594.1,448.8 L592.0,448.2 L590.5,451.0 L589.2,451.3 L589.8,453.0 L589.0,453.7 L587.4,453.3 L588.2,451.7 L586.9,450.8 L585.0,451.6 L584.2,451.0 L581.9,454.2 L581.9,455.9 L579.7,455.8 L579.7,455.0 L579.2,454.7 L578.7,455.7 L578.2,454.6 L574.6,456.2 L575.5,456.8 L576.4,455.9 L577.6,456.2 L576.8,457.5 L577.8,458.9 L577.2,459.3 L575.5,458.8 L573.3,459.3 L572.9,457.7 L571.2,457.7 L571.3,459.4 L570.4,459.4 L569.6,461.0 L570.2,462.8 L568.3,460.6 L567.1,460.8 L565.5,459.1 L564.2,460.9 L562.7,460.7 L563.2,461.3 L562.4,461.5 L562.0,464.4 L556.3,466.0 L556.2,464.1 L555.0,464.7 L554.7,462.7 L551.5,464.4 L551.8,463.2 L550.8,463.2 L550.7,461.6 L548.9,461.2 L549.1,459.7 L547.2,457.9 L544.9,458.8 L545.0,459.5 L543.3,460.7 L544.1,462.1 L543.8,464.0 L542.6,463.8 L542.1,464.9 L538.2,465.2 L534.8,467.6 L530.1,468.6 L530.8,470.9 L528.0,473.9 L526.7,472.4 L524.4,472.8 L521.2,471.1 L519.5,471.1 L518.6,469.2 L515.7,469.0 L514.8,468.0 L512.1,470.0 L512.0,471.4 L509.8,471.9 L507.2,474.1 L504.2,472.4 L503.0,473.6 L504.6,477.5 L506.5,479.1 L506.6,477.4 L507.6,476.8 L513.2,477.5 L513.2,478.3 L514.6,478.9 L514.3,480.2 L515.4,480.9 L514.3,481.7 L515.6,483.3 L516.5,482.4 L519.4,484.0 L520.0,482.2 L521.1,482.0 L521.9,483.8 L523.7,483.1 L524.4,483.9 L525.8,483.6 L526.4,482.3 L528.4,482.9 L530.9,486.5 L529.8,487.6 L529.9,491.3 L527.8,493.3 L525.5,491.9 L522.0,494.2 L522.8,495.3 L522.0,495.0 L520.1,496.7 L520.5,499.3 L523.3,499.7 L525.7,502.1 L529.1,500.7 L531.0,501.1 L532.3,502.8 L533.5,503.0 L536.2,501.5 L541.0,503.8 L539.4,507.5 L537.6,507.1 L536.7,509.5 L537.3,510.7 L536.8,511.4 L538.3,511.6 L538.9,512.5 L538.9,517.6 L540.0,516.9 L543.3,518.4 L544.2,518.0 L544.9,518.7 L544.1,520.0 L547.4,521.8 L548.9,521.4 L549.8,523.6 L551.5,522.6 L552.5,523.8 L557.8,522.8 L559.4,524.6 L562.3,524.9 L563.2,524.8 L562.4,524.3 L563.0,523.7 L564.2,523.4 L563.7,525.3 L564.9,524.6 L565.6,522.3 L567.1,522.2 L567.6,522.7 L566.2,524.7 L568.5,523.8 L569.4,522.3 L567.8,519.8 L569.1,518.6 L569.3,518.9 L569.6,518.9 L570.0,518.9 L570.4,518.9 L570.1,519.7 L569.3,520.5 L569.8,521.0 L569.9,521.5 L569.8,521.8 L570.4,522.1 L570.4,521.4 L570.7,520.7 L570.5,522.3 L570.8,522.7 L571.6,521.7 L572.2,523.5 L574.2,523.2 L573.6,522.1 L574.2,520.7 L574.6,521.2 L574.0,522.3 L574.9,523.4 L577.5,523.0 L577.1,523.6 L578.8,524.0 L579.0,525.0 L577.1,526.1 L578.9,526.9 L581.8,525.8 L585.3,525.7 L586.1,524.8 L584.7,522.0 L585.8,521.3 L585.4,522.1 L586.3,524.0 L587.3,523.5 L587.0,525.0 L588.7,525.9 L588.8,522.5 L589.2,523.1 L590.9,522.8 L592.4,519.0 L598.9,518.8 L598.2,513.9 L598.7,514.3 L599.6,513.7 L600.5,514.7 L601.7,513.8 L602.8,514.6 L603.6,514.2 L603.2,513.1 L604.3,512.2 L605.3,512.5 L603.6,509.3 L604.6,509.4 L604.9,507.5 L605.5,507.9 L609.7,506.4 L610.2,505.8 L609.8,505.1 L612.1,504.9 L613.5,503.8 L615.8,500.1 L614.9,499.2 L615.3,498.1 L614.5,496.2 L615.3,493.0 L616.3,492.5 L616.7,490.4 L618.8,490.2 L619.6,489.2 L618.8,488.7 L619.4,487.0 L621.9,487.4 L622.1,485.7 L624.1,484.6 L622.9,481.3 L623.1,480.5 L624.9,480.0 L626.0,478.7 L624.8,476.7 L625.1,475.5 L623.9,473.9 L624.4,472.5 L625.4,472.2 Z M566.5,522.7 L565.5,523.6 L565.9,524.4 L566.5,522.7 Z M578.4,533.2 L578.2,532.4 L577.8,533.2 L578.4,533.2 Z M570.3,518.9 L569.5,519.0 L569.5,519.8 L569.6,519.8 L570.3,518.9 Z M584.6,526.0 L584.8,525.8 L584.6,525.8 L584.6,526.0 Z M571.4,523.7 L571.4,523.4 L571.2,523.6 L571.4,523.7 Z M569.6,521.1 L569.5,520.9 L569.3,520.9 L569.6,521.1 Z M569.8,521.4 L569.5,521.4 L569.7,521.7 L569.8,521.4 Z",
+  "hainan": "M603.8,547.3 L601.9,548.4 L602.9,551.1 L602.4,551.3 L602.1,549.9 L601.5,550.2 L601.4,549.5 L598.6,548.4 L597.2,549.5 L595.1,548.9 L594.0,550.2 L594.7,550.1 L594.6,550.3 L593.5,550.2 L592.3,551.4 L591.7,550.0 L590.4,550.9 L589.8,550.1 L589.4,550.9 L588.0,549.7 L585.1,550.8 L585.1,552.5 L580.6,551.5 L578.9,553.3 L578.9,554.7 L581.1,553.3 L581.3,554.9 L579.8,554.5 L579.3,555.5 L571.2,560.2 L570.6,561.3 L570.4,562.7 L571.2,563.5 L570.1,564.6 L570.9,567.3 L570.3,568.9 L571.4,570.5 L571.3,574.4 L576.3,576.8 L578.1,576.7 L579.4,578.0 L583.7,578.0 L584.5,578.7 L584.2,579.5 L585.5,578.8 L585.7,580.0 L586.5,579.8 L586.6,578.9 L588.2,579.2 L588.4,578.5 L587.5,578.4 L587.3,578.1 L588.1,578.3 L588.8,576.2 L593.0,575.3 L592.1,576.3 L593.4,576.3 L593.3,575.6 L593.7,575.9 L594.4,573.8 L595.8,572.5 L596.8,571.9 L599.0,571.1 L598.1,571.5 L599.3,571.8 L600.2,570.0 L601.3,569.6 L600.9,568.0 L600.9,569.4 L599.7,568.9 L600.1,568.9 L600.6,568.1 L600.9,568.0 L601.0,568.0 L601.7,563.9 L603.6,561.0 L603.5,560.0 L605.0,559.2 L606.2,557.4 L605.3,556.0 L606.7,556.1 L606.0,556.5 L606.7,557.7 L608.5,555.8 L609.4,555.7 L607.8,549.7 L605.3,549.7 L603.8,547.3 Z",
+  "chongqing": "M588.3,358.2 L581.1,357.9 L580.8,356.5 L579.5,356.2 L577.0,353.9 L574.6,353.4 L568.4,349.9 L566.7,350.0 L566.1,350.4 L567.4,352.0 L565.8,352.1 L565.4,352.9 L566.1,353.4 L564.3,353.8 L565.7,355.5 L568.8,357.2 L568.8,358.6 L567.2,359.3 L565.6,361.3 L563.2,361.6 L563.7,362.3 L562.6,363.5 L563.0,364.3 L560.4,365.6 L561.6,366.5 L560.2,367.8 L561.0,368.9 L559.1,369.8 L559.0,370.7 L560.0,371.1 L559.3,371.7 L557.6,373.0 L556.2,372.6 L555.5,371.4 L554.2,372.7 L551.7,372.3 L550.7,373.9 L552.2,375.5 L545.1,385.1 L544.4,385.5 L543.6,384.6 L542.5,385.6 L539.8,385.7 L537.5,382.2 L538.1,381.9 L537.6,381.2 L534.8,380.9 L534.3,382.0 L532.6,382.1 L531.6,383.1 L530.2,380.8 L524.6,378.8 L523.0,380.7 L523.3,381.5 L521.6,381.5 L521.8,382.9 L520.1,383.2 L523.5,385.4 L522.8,387.2 L523.3,388.2 L521.4,388.5 L520.1,390.9 L519.2,390.6 L519.1,391.3 L517.7,391.3 L516.6,392.4 L516.7,395.0 L518.3,395.5 L518.3,397.0 L519.8,398.1 L522.2,398.2 L522.2,397.8 L523.0,397.5 L523.4,401.7 L524.4,403.4 L526.2,404.0 L527.4,402.7 L528.4,403.9 L531.3,404.2 L533.1,410.0 L534.1,409.4 L535.4,410.1 L535.3,408.9 L535.9,409.5 L536.1,409.4 L535.6,408.9 L536.2,407.7 L535.0,406.0 L535.4,405.2 L538.2,408.1 L536.9,410.8 L537.9,410.5 L539.1,411.4 L539.7,411.1 L539.5,409.8 L540.3,409.5 L539.9,408.8 L541.7,408.5 L542.0,407.4 L541.1,406.1 L542.7,405.5 L543.8,406.1 L544.1,404.2 L546.9,404.2 L547.8,406.3 L550.3,404.7 L551.0,403.1 L549.9,402.5 L549.9,400.8 L550.5,400.8 L550.4,399.4 L551.0,399.1 L551.5,399.6 L553.1,398.8 L553.5,400.0 L555.2,400.0 L556.1,399.1 L557.0,400.1 L557.0,402.6 L557.9,403.0 L559.0,401.8 L561.2,401.0 L563.9,401.9 L564.9,401.0 L566.4,405.8 L565.5,407.7 L570.4,408.4 L569.4,410.1 L570.0,411.6 L569.5,413.1 L570.9,413.3 L571.4,412.1 L570.5,411.3 L571.6,410.6 L572.8,411.7 L571.9,414.2 L572.4,415.5 L573.4,414.7 L573.8,415.5 L575.1,415.2 L576.1,416.1 L576.9,415.2 L577.7,415.7 L578.7,412.0 L580.8,410.6 L581.5,409.2 L581.2,408.5 L579.3,408.6 L581.1,407.0 L580.2,406.0 L580.1,404.3 L581.5,401.6 L578.3,399.2 L578.6,397.9 L577.5,395.8 L575.0,397.0 L575.4,395.6 L574.1,394.6 L574.9,393.0 L574.5,392.0 L573.5,391.4 L572.8,392.0 L572.7,391.0 L572.4,391.9 L571.6,391.2 L570.8,388.4 L569.8,388.3 L568.3,390.7 L567.2,390.2 L566.9,389.0 L566.0,388.9 L567.1,388.0 L568.5,388.1 L568.5,384.9 L569.6,381.8 L566.6,379.6 L567.0,377.9 L569.5,378.1 L570.8,376.3 L572.1,377.9 L573.2,377.9 L577.0,375.3 L578.2,375.5 L577.6,376.2 L578.8,377.4 L581.6,375.8 L582.0,378.0 L583.8,375.9 L585.7,375.4 L587.0,373.5 L590.8,371.2 L592.7,371.5 L593.9,372.8 L595.4,369.9 L594.5,368.3 L595.8,367.0 L594.8,363.2 L591.7,361.9 L592.1,361.3 L588.3,360.7 L588.3,358.2 Z",
+  "sichuan": "M519.5,338.3 L518.4,337.9 L517.7,338.8 L518.7,341.2 L513.2,343.5 L511.9,342.6 L509.5,343.4 L508.6,342.4 L505.6,342.4 L500.1,339.6 L499.8,337.9 L501.2,337.7 L502.1,336.6 L500.6,336.1 L501.4,335.1 L500.1,331.9 L501.9,331.5 L500.0,331.4 L498.8,330.2 L497.9,326.8 L495.8,325.6 L491.4,326.1 L489.0,325.0 L487.7,325.8 L487.4,323.6 L486.0,324.7 L484.3,324.7 L483.3,323.6 L481.5,323.7 L482.0,322.1 L481.0,321.6 L481.5,320.4 L480.9,319.9 L481.8,319.2 L480.8,317.6 L478.5,317.2 L478.3,315.6 L477.5,315.3 L472.4,318.0 L473.3,319.2 L469.8,319.0 L469.0,320.9 L464.9,321.1 L467.0,323.0 L466.6,323.9 L467.9,324.5 L467.4,325.1 L468.3,324.9 L468.2,326.8 L470.5,328.0 L469.1,330.2 L466.5,330.5 L465.8,331.5 L466.1,333.2 L464.6,332.0 L464.1,333.6 L462.4,333.5 L460.6,335.1 L459.9,334.9 L460.2,333.8 L459.0,332.4 L460.7,331.7 L461.8,329.6 L460.2,327.0 L459.0,327.9 L458.9,329.5 L457.2,330.6 L457.0,331.6 L458.5,332.5 L456.8,335.2 L454.3,333.1 L453.0,333.2 L452.7,334.3 L451.3,332.5 L449.5,332.4 L448.5,333.2 L449.5,337.1 L448.6,337.0 L448.4,338.3 L450.3,339.7 L449.6,342.0 L448.3,342.8 L447.5,342.1 L445.3,343.4 L441.4,342.2 L441.9,343.0 L441.0,343.0 L441.1,344.7 L439.1,343.8 L437.2,341.3 L436.4,341.8 L436.7,340.9 L434.4,341.1 L433.7,343.3 L432.1,342.7 L432.0,339.1 L429.5,337.6 L428.7,336.1 L427.9,337.7 L426.5,337.8 L426.9,338.7 L425.8,341.3 L422.9,339.4 L420.2,338.5 L418.3,338.8 L417.2,336.3 L411.7,334.3 L410.8,332.4 L410.1,332.2 L410.4,330.7 L409.6,328.6 L408.4,328.0 L408.1,325.9 L404.4,322.6 L404.9,320.7 L404.3,319.1 L401.2,319.2 L394.7,317.1 L392.4,318.4 L392.9,319.9 L392.0,321.7 L388.0,322.3 L387.5,323.3 L388.4,324.5 L388.3,326.9 L390.1,327.4 L390.6,329.3 L393.8,330.1 L391.7,331.3 L390.9,333.2 L389.5,334.1 L390.4,336.3 L389.7,336.5 L390.0,337.0 L387.4,337.8 L388.4,341.7 L393.0,344.5 L401.0,347.3 L401.3,349.4 L404.9,353.2 L404.5,356.0 L407.8,359.9 L412.2,363.4 L410.3,365.5 L409.0,364.2 L408.0,364.2 L407.5,366.5 L410.7,369.4 L410.5,371.4 L413.3,373.5 L412.5,374.8 L413.7,383.0 L415.1,387.1 L413.9,391.6 L415.9,398.4 L415.8,405.6 L416.9,409.2 L416.8,412.1 L420.4,416.0 L421.1,412.1 L420.6,409.8 L422.8,408.5 L422.6,407.6 L424.0,406.6 L424.2,405.4 L425.6,405.0 L425.9,407.0 L429.4,409.3 L430.2,411.1 L431.5,411.8 L431.2,412.7 L433.1,413.5 L432.9,415.2 L430.6,416.4 L433.3,419.5 L433.0,420.4 L435.3,421.1 L435.3,423.3 L437.3,421.0 L439.0,421.8 L440.5,420.1 L441.5,420.2 L441.8,422.1 L443.1,423.9 L444.0,424.1 L443.7,425.1 L445.1,426.7 L444.9,427.7 L445.5,427.4 L446.8,429.5 L447.2,431.5 L449.2,432.0 L448.7,434.8 L450.8,435.9 L450.9,436.7 L452.4,437.0 L452.8,439.7 L453.9,439.5 L453.8,438.7 L454.8,438.9 L453.8,440.1 L454.0,441.5 L453.0,441.6 L452.9,442.3 L456.7,445.0 L457.2,446.4 L456.2,446.5 L456.2,447.2 L459.6,448.9 L460.2,450.7 L461.4,449.7 L464.5,450.4 L466.9,447.9 L471.7,445.6 L473.0,446.1 L472.5,447.4 L473.7,448.1 L477.0,445.5 L478.8,445.8 L478.8,443.6 L479.9,442.6 L478.6,438.3 L477.2,436.1 L477.0,430.3 L478.2,428.4 L478.7,429.1 L481.3,428.2 L482.5,425.9 L483.7,425.8 L483.6,424.7 L486.9,422.1 L487.1,420.2 L488.1,419.1 L487.3,419.3 L485.9,418.0 L486.3,416.7 L489.2,414.5 L490.5,415.5 L493.1,413.8 L491.7,410.1 L492.7,407.8 L494.3,408.9 L499.2,407.9 L500.3,408.7 L502.1,408.5 L499.2,410.2 L499.9,413.6 L501.2,413.2 L502.7,414.7 L501.7,415.5 L502.5,415.9 L502.5,416.8 L500.0,418.0 L504.4,421.3 L509.4,420.3 L512.1,417.1 L514.1,417.6 L514.4,418.8 L515.8,418.8 L515.3,421.5 L516.5,421.7 L515.8,422.1 L516.4,423.6 L519.1,422.4 L521.7,424.3 L528.7,422.4 L530.8,422.8 L533.2,421.7 L532.5,420.4 L533.0,419.5 L531.6,418.6 L532.0,417.6 L531.0,416.5 L529.7,416.0 L528.2,416.9 L525.7,416.7 L525.9,414.9 L524.2,413.2 L523.3,414.3 L521.8,413.5 L521.6,410.4 L523.4,408.7 L526.1,408.7 L525.9,407.8 L527.1,406.3 L533.8,410.9 L531.3,404.2 L528.4,403.9 L527.4,402.7 L526.2,404.0 L524.4,403.4 L523.4,401.7 L523.0,397.5 L522.2,398.2 L519.8,398.1 L518.3,397.0 L518.3,395.5 L516.7,395.0 L516.6,392.4 L517.7,391.3 L519.1,391.3 L519.2,390.6 L520.1,390.9 L521.4,388.5 L523.3,388.2 L522.8,387.2 L523.5,385.4 L520.1,383.2 L521.8,382.9 L521.6,381.5 L523.3,381.5 L523.0,380.7 L524.6,378.8 L530.2,380.8 L531.6,383.1 L532.6,382.1 L534.3,382.0 L534.8,380.9 L536.7,380.8 L537.9,381.6 L537.5,382.2 L539.5,385.5 L542.5,385.6 L543.6,384.6 L544.6,385.4 L552.2,375.5 L550.7,373.9 L551.7,372.3 L554.2,372.7 L555.5,371.4 L556.2,372.6 L557.6,373.0 L559.3,371.7 L560.0,371.1 L559.0,370.7 L559.1,369.8 L561.0,368.9 L560.2,367.8 L561.6,366.5 L560.4,365.6 L563.0,364.3 L562.6,363.5 L563.7,362.3 L563.2,361.6 L565.6,361.3 L567.2,359.3 L568.8,358.6 L568.8,357.2 L565.7,355.5 L564.3,353.8 L566.1,353.4 L565.4,352.9 L565.8,352.1 L567.4,352.0 L566.1,350.4 L568.4,349.9 L567.7,348.8 L565.1,349.4 L564.0,348.7 L563.0,349.6 L560.6,349.6 L559.7,350.8 L557.4,349.6 L554.3,346.5 L552.5,346.9 L551.3,346.4 L550.9,344.4 L548.7,345.2 L548.2,346.6 L545.9,345.4 L545.0,344.4 L545.4,342.5 L544.6,341.5 L540.4,341.8 L539.5,341.1 L534.5,343.1 L529.5,341.4 L528.7,340.4 L529.1,339.7 L528.1,339.2 L524.9,339.7 L524.4,340.8 L521.1,341.8 L519.5,338.3 Z",
+  "guizhou": "M580.8,410.6 L578.7,412.0 L577.7,415.7 L576.9,415.2 L576.1,416.1 L575.1,415.2 L573.8,415.5 L573.4,414.7 L572.5,415.6 L571.9,414.2 L572.8,411.7 L571.8,410.7 L570.5,411.1 L571.4,412.1 L570.9,413.3 L569.5,413.1 L570.0,411.6 L569.4,410.1 L570.3,408.3 L567.8,408.5 L565.5,407.7 L566.4,405.8 L565.1,401.1 L564.5,400.9 L563.9,401.9 L561.2,401.0 L559.0,401.8 L557.9,403.0 L557.0,402.6 L557.0,400.1 L556.1,399.1 L555.2,400.0 L553.5,400.0 L553.1,398.8 L551.5,399.6 L551.0,399.1 L550.4,399.4 L550.5,400.8 L549.9,400.8 L549.9,402.5 L551.0,403.1 L550.3,404.7 L547.8,406.3 L546.9,404.2 L544.1,404.2 L543.8,406.1 L542.7,405.5 L541.1,406.1 L542.0,407.4 L541.7,408.5 L539.9,408.8 L540.3,409.5 L539.5,409.8 L539.7,411.1 L539.1,411.4 L537.9,410.5 L536.9,410.8 L538.2,408.1 L535.2,405.2 L536.1,409.4 L535.3,408.9 L535.4,410.1 L534.1,409.4 L533.8,410.9 L527.1,406.3 L525.7,409.0 L522.7,409.1 L521.3,411.0 L521.8,413.5 L523.3,414.3 L524.2,413.2 L525.9,414.9 L525.7,416.7 L528.2,416.9 L529.7,416.0 L531.0,416.5 L533.2,420.9 L533.2,421.7 L531.6,422.6 L528.7,422.4 L521.7,424.3 L519.6,422.5 L517.8,422.6 L516.3,423.7 L514.5,429.0 L512.6,428.3 L509.3,430.4 L508.6,429.4 L504.0,429.8 L503.3,428.4 L501.1,427.5 L499.3,430.3 L498.0,430.8 L495.5,429.0 L495.4,428.1 L494.1,427.8 L493.0,430.4 L490.2,433.1 L489.1,433.2 L489.6,434.1 L488.7,434.2 L489.2,434.9 L490.4,434.3 L491.6,436.1 L491.6,437.2 L490.4,438.2 L491.4,439.5 L491.4,442.0 L493.0,443.1 L496.0,443.2 L497.2,441.0 L500.8,441.4 L502.0,439.9 L502.7,441.8 L504.5,442.0 L506.3,445.5 L504.0,447.4 L503.7,449.9 L502.6,450.1 L502.2,454.5 L501.2,455.9 L500.5,455.4 L500.3,457.2 L500.6,458.1 L502.0,458.3 L502.3,460.2 L504.2,459.3 L503.9,461.2 L505.5,461.9 L505.9,463.3 L508.6,464.0 L508.3,465.3 L506.9,464.7 L506.1,466.8 L506.8,467.9 L503.9,471.0 L503.8,472.3 L507.2,474.1 L509.8,471.9 L512.0,471.4 L512.1,470.0 L514.8,468.0 L515.7,469.0 L518.6,469.2 L519.5,471.1 L521.2,471.1 L524.4,472.8 L526.7,472.4 L528.0,473.9 L530.8,470.9 L530.1,468.6 L534.8,467.6 L538.2,465.2 L542.1,464.9 L542.6,463.8 L543.8,464.0 L544.1,462.1 L543.3,460.7 L545.0,459.5 L544.9,458.8 L547.2,457.9 L549.1,459.7 L548.9,461.2 L550.7,461.6 L550.8,463.2 L551.8,463.2 L551.5,464.4 L554.7,462.7 L555.0,464.7 L556.2,464.1 L556.2,465.9 L557.5,466.0 L562.0,464.4 L562.4,461.5 L563.2,461.3 L562.7,460.7 L564.2,460.9 L565.1,459.3 L565.8,459.1 L567.1,460.8 L568.0,460.4 L570.2,462.8 L569.6,461.0 L570.4,459.4 L571.3,459.4 L571.2,457.7 L572.9,457.7 L573.3,459.3 L575.5,458.8 L576.7,459.5 L577.8,458.9 L576.8,457.5 L577.6,456.2 L576.4,455.9 L575.0,456.8 L574.9,456.0 L578.2,454.6 L578.7,455.7 L579.2,454.7 L579.7,455.8 L581.9,455.9 L581.9,454.2 L584.1,451.3 L583.6,449.9 L584.7,449.4 L583.4,447.5 L583.9,446.4 L581.9,447.2 L580.9,446.6 L583.0,442.7 L581.0,440.2 L583.9,438.9 L584.8,439.2 L584.7,437.1 L583.4,437.0 L585.4,436.1 L585.1,434.9 L584.4,433.8 L584.2,434.2 L583.9,434.1 L584.0,432.9 L582.7,432.6 L580.3,432.7 L579.0,434.1 L578.0,434.0 L578.4,433.1 L576.8,433.4 L574.5,435.1 L573.0,433.7 L574.5,433.3 L574.8,431.7 L578.0,429.6 L578.6,427.8 L581.1,428.2 L581.1,427.3 L583.8,425.8 L584.0,424.0 L581.8,422.4 L581.2,419.5 L582.5,418.2 L581.2,417.9 L582.8,414.4 L580.8,413.7 L580.8,410.6 Z M586.0,439.1 L585.1,439.4 L585.2,439.8 L586.0,439.1 Z",
+  "yunnan": "M516.4,423.6 L515.8,422.1 L516.5,421.7 L515.3,421.5 L515.8,418.8 L514.4,418.8 L514.4,417.8 L512.4,417.1 L511.0,417.7 L509.4,420.3 L504.4,421.3 L502.8,420.3 L500.0,418.0 L502.5,416.8 L502.5,415.9 L501.7,415.5 L502.7,414.7 L501.2,413.2 L499.9,413.6 L499.2,410.2 L502.1,408.5 L500.3,408.7 L499.2,407.9 L494.3,408.9 L492.7,407.8 L491.7,410.1 L493.1,413.8 L490.5,415.5 L489.2,414.5 L486.3,416.7 L485.9,418.0 L487.3,419.3 L488.1,419.1 L487.1,420.2 L486.9,422.1 L483.6,424.7 L483.7,425.8 L482.5,425.9 L481.3,428.2 L478.7,429.1 L478.2,428.4 L477.0,430.3 L477.2,436.1 L478.6,438.3 L479.9,442.6 L478.8,443.6 L478.8,445.8 L477.0,445.5 L473.7,448.1 L472.5,447.4 L473.0,446.1 L471.7,445.6 L466.9,447.9 L464.5,450.4 L461.4,449.7 L460.2,450.7 L459.6,448.9 L456.2,447.2 L456.2,446.5 L457.2,446.4 L456.7,445.0 L452.9,442.3 L453.0,441.6 L454.0,441.5 L453.8,440.1 L454.8,438.9 L453.8,438.7 L453.9,439.5 L452.8,439.7 L452.4,437.0 L450.9,436.7 L450.8,435.9 L448.7,434.8 L449.2,432.0 L447.2,431.5 L446.8,429.5 L445.5,427.4 L444.9,427.7 L445.1,426.7 L443.7,425.1 L444.0,424.1 L443.1,423.9 L441.8,422.1 L441.5,420.2 L440.5,420.1 L439.0,421.8 L437.3,421.0 L435.3,423.3 L435.3,421.1 L433.0,420.4 L433.3,419.5 L430.6,416.4 L432.9,415.2 L433.1,413.5 L431.2,412.7 L431.5,411.8 L430.2,411.1 L429.4,409.3 L425.9,407.0 L425.6,405.0 L424.2,405.4 L424.0,406.6 L422.6,407.6 L422.8,408.5 L420.6,409.8 L421.1,412.1 L420.4,416.0 L419.0,415.0 L416.7,411.8 L416.9,409.2 L415.8,405.6 L415.9,398.7 L413.6,399.0 L414.3,401.7 L412.8,402.8 L412.6,403.9 L413.5,405.2 L411.4,405.6 L410.2,402.3 L408.0,402.8 L408.9,406.8 L407.4,407.6 L407.8,410.6 L410.0,413.2 L409.3,415.0 L404.2,417.0 L403.9,414.7 L402.5,412.3 L401.1,412.9 L402.1,414.8 L400.5,415.3 L400.0,416.4 L400.0,419.4 L401.0,420.4 L400.6,421.3 L401.4,421.9 L401.4,423.5 L402.7,424.8 L403.0,426.7 L404.8,426.1 L404.9,424.3 L406.8,424.6 L407.5,425.9 L409.2,426.0 L409.0,428.2 L409.8,429.8 L409.1,431.9 L409.4,433.9 L410.2,434.5 L409.6,437.6 L410.4,441.3 L408.7,447.6 L409.5,448.0 L409.5,449.4 L408.6,450.1 L408.3,449.2 L407.1,449.6 L409.2,453.8 L408.1,454.8 L406.3,454.2 L404.3,458.1 L402.8,458.9 L400.6,457.7 L400.0,461.6 L396.9,464.3 L395.2,463.5 L393.2,466.6 L393.4,469.4 L394.5,470.4 L392.9,470.5 L390.4,472.2 L390.8,474.5 L390.2,477.1 L392.4,476.9 L393.2,478.2 L392.2,479.0 L394.0,480.0 L393.3,480.7 L393.8,481.6 L390.1,485.5 L393.0,486.6 L395.0,484.8 L399.5,482.8 L406.6,482.2 L407.4,483.0 L412.0,481.8 L411.7,483.3 L408.7,484.9 L408.7,487.5 L410.7,487.9 L412.2,490.6 L410.8,491.9 L412.6,493.8 L412.7,494.8 L412.0,495.3 L413.0,495.6 L412.1,497.7 L414.9,498.0 L414.8,498.7 L415.7,499.2 L418.2,499.4 L419.4,498.5 L422.4,499.5 L423.1,501.8 L422.6,502.4 L421.2,501.8 L421.4,503.2 L419.3,504.7 L420.2,509.0 L418.1,510.6 L418.5,511.4 L416.5,514.4 L418.3,515.4 L424.4,515.4 L425.5,516.5 L429.8,516.2 L430.2,517.6 L429.3,520.0 L430.0,521.7 L430.9,522.5 L432.6,522.2 L433.1,522.8 L432.1,523.6 L432.2,524.9 L434.3,525.8 L437.1,524.6 L438.2,525.9 L439.7,526.0 L442.1,525.0 L444.6,522.3 L448.5,520.8 L449.3,523.6 L448.7,524.1 L449.8,524.3 L450.1,525.3 L448.8,526.8 L450.5,528.7 L450.1,529.8 L451.1,530.5 L455.3,529.3 L456.3,529.7 L456.2,530.6 L457.4,530.2 L458.8,531.1 L460.0,530.0 L458.3,527.7 L458.6,524.0 L459.9,523.3 L458.6,521.5 L459.0,519.8 L457.8,518.0 L456.3,517.7 L455.4,513.2 L457.4,511.0 L457.5,509.2 L459.1,508.8 L460.9,510.8 L461.2,509.9 L463.1,509.6 L465.1,510.5 L467.0,510.3 L467.7,508.4 L469.5,506.7 L469.1,505.8 L470.7,504.3 L476.8,507.1 L477.9,509.1 L480.3,509.7 L480.3,508.7 L481.9,508.0 L481.7,507.0 L483.6,505.9 L484.4,503.8 L486.1,504.6 L486.4,506.3 L487.6,507.3 L489.4,504.0 L494.8,508.8 L495.8,505.3 L497.1,503.8 L499.5,503.4 L499.6,505.0 L501.2,505.8 L504.5,503.2 L507.0,503.6 L509.2,501.5 L508.2,498.9 L509.5,497.9 L510.5,498.2 L512.8,496.4 L515.3,496.4 L516.7,494.3 L520.3,497.7 L520.1,496.7 L520.9,495.6 L522.8,495.3 L522.0,494.2 L524.6,493.0 L525.1,492.1 L527.5,492.6 L527.6,493.4 L529.9,491.3 L529.8,487.6 L530.9,486.5 L527.6,482.2 L526.4,482.3 L526.0,483.6 L524.4,483.9 L523.7,483.1 L521.9,483.8 L521.6,482.2 L520.1,482.2 L519.7,483.9 L518.2,483.8 L516.5,482.4 L516.0,483.3 L514.7,482.6 L514.3,481.7 L515.4,480.9 L514.3,480.2 L514.6,478.9 L512.3,477.1 L510.9,477.6 L506.8,477.0 L506.5,479.1 L505.1,478.1 L503.0,473.6 L503.9,471.0 L506.8,467.9 L506.1,466.8 L506.9,464.7 L508.3,465.3 L508.6,464.0 L505.9,463.3 L505.5,461.9 L503.9,461.2 L504.2,459.3 L502.3,460.2 L502.0,458.3 L500.6,458.1 L500.3,457.2 L500.5,455.4 L501.2,455.9 L502.2,454.5 L502.6,450.1 L503.7,449.9 L504.0,447.4 L506.3,445.5 L505.9,444.4 L504.5,442.0 L502.7,441.8 L502.0,439.9 L500.8,441.4 L497.2,441.0 L496.0,443.2 L492.2,442.8 L491.1,441.3 L491.4,439.5 L490.4,438.2 L491.6,437.2 L491.6,436.1 L490.4,434.3 L489.2,434.9 L488.7,434.2 L489.6,434.1 L489.1,433.2 L490.2,433.1 L493.0,430.4 L494.1,427.8 L495.4,428.1 L495.5,429.0 L498.0,430.8 L499.3,430.3 L500.9,427.5 L505.1,430.1 L508.6,429.4 L509.3,430.4 L512.6,428.3 L514.5,429.0 L516.4,423.6 Z",
+  "tibet": "M263.2,286.2 L256.3,283.9 L255.6,283.0 L253.7,283.6 L250.5,281.8 L249.1,281.8 L247.8,282.9 L245.4,281.3 L244.9,280.2 L243.1,279.8 L228.3,282.2 L226.7,281.8 L226.0,280.7 L222.4,281.9 L221.5,282.9 L217.4,283.4 L215.4,282.8 L212.9,284.1 L210.1,284.0 L208.8,285.0 L207.4,284.9 L205.9,285.6 L206.1,287.2 L204.2,290.0 L202.1,291.3 L197.9,291.8 L196.4,293.5 L192.7,292.6 L191.3,291.2 L187.6,291.8 L177.7,295.1 L177.8,296.3 L173.3,298.2 L170.5,297.2 L164.2,298.6 L158.1,297.2 L156.1,297.5 L153.9,295.8 L153.7,293.1 L150.9,292.8 L149.9,293.7 L145.5,292.4 L143.4,293.4 L143.0,295.2 L138.5,296.7 L138.8,298.4 L138.2,299.0 L132.8,300.3 L130.1,300.2 L128.9,298.6 L125.2,298.8 L123.2,297.4 L121.2,299.0 L116.7,298.6 L116.1,297.6 L113.8,297.7 L112.5,296.7 L110.0,298.7 L111.3,300.6 L109.7,300.8 L108.9,302.1 L106.0,303.5 L106.1,305.7 L104.3,306.5 L102.6,312.4 L90.1,313.5 L89.4,313.9 L89.9,315.2 L88.9,315.3 L88.0,317.9 L83.7,319.1 L83.6,319.9 L85.0,320.5 L85.6,324.8 L84.1,326.1 L85.2,326.6 L85.0,327.6 L86.6,329.8 L89.7,331.6 L91.8,333.9 L91.9,336.7 L93.3,337.8 L92.9,340.2 L94.1,341.3 L93.7,342.2 L94.2,343.4 L93.4,344.7 L91.4,345.6 L90.9,347.2 L88.8,347.8 L85.7,345.4 L85.0,341.7 L79.8,344.0 L79.5,344.6 L81.3,348.3 L80.0,350.0 L82.7,352.7 L85.5,354.1 L83.7,356.2 L86.7,359.6 L84.9,361.1 L85.9,362.3 L85.3,363.8 L85.9,364.6 L87.1,364.5 L89.1,366.7 L89.5,368.9 L90.8,369.6 L92.2,369.3 L92.9,370.4 L94.5,370.2 L94.4,369.3 L95.8,368.4 L99.1,370.8 L100.2,369.9 L102.7,372.0 L103.7,371.9 L105.0,374.7 L107.1,376.6 L110.4,376.6 L114.4,378.6 L115.3,378.3 L118.5,380.6 L122.2,381.9 L124.1,385.8 L125.8,385.8 L126.5,384.3 L126.0,383.5 L128.1,382.7 L128.6,379.1 L130.6,379.9 L131.9,378.7 L137.9,380.7 L139.6,380.3 L139.8,382.3 L141.4,383.5 L140.8,384.9 L147.1,386.7 L148.4,388.0 L148.1,388.6 L149.8,388.8 L149.3,389.8 L151.5,391.1 L153.4,390.7 L155.5,392.3 L158.6,393.0 L158.7,394.0 L161.0,395.5 L161.7,397.6 L163.6,399.4 L164.7,399.7 L168.9,397.1 L172.2,397.6 L172.6,398.5 L173.7,398.5 L173.1,399.4 L173.6,401.6 L174.5,401.8 L174.2,404.1 L177.0,404.7 L178.4,406.7 L180.7,406.8 L181.8,408.3 L184.4,409.4 L186.4,409.1 L187.6,407.7 L189.7,408.2 L189.7,409.9 L188.4,411.2 L188.8,413.3 L192.8,414.2 L195.0,413.4 L196.4,413.9 L196.4,414.6 L198.3,412.6 L198.9,415.0 L200.5,415.9 L202.9,420.2 L205.0,420.0 L204.3,417.3 L205.9,416.0 L206.6,419.1 L209.6,420.3 L211.2,419.5 L212.1,417.1 L213.3,417.7 L214.6,417.1 L215.3,418.2 L219.7,419.7 L222.3,421.8 L228.2,421.0 L229.2,421.9 L230.9,422.0 L232.8,419.6 L237.1,421.0 L237.8,419.4 L239.4,419.2 L239.6,419.8 L242.0,419.1 L244.4,418.3 L244.6,417.4 L245.7,417.0 L247.8,417.6 L249.0,418.6 L249.8,421.2 L249.2,424.2 L247.9,425.9 L248.1,427.5 L251.3,431.7 L252.8,431.2 L254.6,429.1 L253.2,427.2 L254.2,425.9 L253.8,424.8 L255.5,422.2 L257.6,420.9 L261.4,416.1 L263.4,416.0 L264.5,414.8 L268.6,416.5 L270.1,415.6 L272.7,416.2 L275.3,418.0 L277.5,418.4 L279.3,417.5 L285.7,421.2 L286.8,419.3 L288.2,419.2 L289.2,417.8 L291.6,418.7 L292.1,419.8 L294.1,420.7 L292.9,421.5 L294.6,422.6 L293.2,424.8 L293.6,426.3 L296.2,427.6 L300.5,427.3 L301.1,428.1 L302.4,430.5 L300.7,433.4 L302.4,435.8 L302.1,437.5 L311.1,435.9 L313.5,436.9 L318.2,437.1 L325.9,436.2 L329.9,434.7 L330.8,431.7 L337.2,425.7 L341.4,425.4 L347.2,423.0 L353.6,419.8 L355.5,416.4 L362.5,414.0 L365.0,415.5 L369.7,415.0 L370.1,416.4 L372.7,416.3 L373.5,417.7 L382.3,421.7 L382.4,423.0 L383.0,423.0 L385.8,420.5 L387.8,420.7 L388.2,418.5 L386.5,417.4 L387.2,415.0 L389.9,413.5 L389.4,412.5 L389.8,410.7 L390.8,409.9 L393.2,410.7 L394.5,413.4 L396.4,412.9 L398.1,414.5 L398.0,415.5 L400.0,416.4 L400.5,415.3 L402.1,414.8 L401.1,412.9 L402.5,412.3 L403.9,414.7 L404.2,417.0 L409.3,415.0 L410.0,413.2 L407.8,410.6 L407.4,407.6 L408.9,406.8 L408.0,402.8 L410.2,402.3 L411.4,405.6 L413.5,405.2 L412.6,403.9 L412.8,402.8 L414.3,401.7 L413.4,399.5 L415.9,398.7 L415.1,397.4 L414.8,393.1 L413.9,391.6 L415.1,387.1 L413.7,383.0 L412.5,374.8 L413.3,373.5 L410.5,371.4 L410.7,369.4 L407.5,366.5 L408.0,364.2 L409.0,364.2 L410.3,365.5 L412.2,363.4 L407.8,359.9 L404.5,356.0 L404.9,353.2 L401.3,349.4 L401.0,347.3 L393.9,344.5 L389.7,344.5 L388.8,343.6 L387.3,344.0 L387.0,344.8 L387.8,345.1 L387.1,346.0 L387.9,346.3 L388.3,348.2 L386.3,348.5 L385.8,350.2 L386.5,351.9 L385.1,351.5 L385.4,352.5 L384.2,352.8 L381.1,352.1 L380.5,352.4 L380.8,353.3 L379.8,353.0 L379.4,353.8 L377.1,352.8 L378.5,354.9 L377.7,356.2 L379.0,357.7 L377.9,358.6 L373.0,357.0 L371.6,354.5 L369.2,354.4 L368.4,354.8 L368.2,356.9 L369.1,357.3 L369.4,358.7 L367.9,359.8 L367.7,358.3 L364.9,356.2 L363.7,356.2 L362.5,358.5 L361.1,357.1 L357.4,357.4 L354.9,354.3 L355.5,353.2 L356.4,353.1 L355.9,352.5 L356.4,352.2 L356.2,350.6 L354.1,350.8 L353.0,348.0 L350.3,348.6 L350.6,347.9 L353.3,347.5 L352.7,346.9 L347.8,346.5 L342.7,342.2 L340.3,343.9 L339.2,343.5 L338.8,344.7 L336.0,344.8 L335.1,346.2 L330.7,345.5 L330.0,344.3 L328.2,343.8 L325.0,345.4 L324.1,344.1 L322.8,344.6 L320.5,342.4 L317.7,343.0 L316.9,341.2 L314.5,341.8 L311.6,340.7 L310.7,341.4 L306.1,340.7 L304.5,341.4 L303.6,340.9 L304.1,339.4 L303.6,339.0 L299.7,339.8 L297.7,337.7 L293.6,336.2 L292.8,335.2 L291.1,335.7 L287.8,334.5 L286.5,335.7 L284.3,334.9 L282.5,335.4 L279.3,334.6 L275.7,332.5 L274.5,332.6 L271.8,329.9 L269.3,329.1 L269.2,328.1 L267.7,327.3 L268.0,325.5 L266.3,324.7 L266.9,323.7 L264.5,322.7 L262.0,319.8 L262.9,318.3 L264.9,317.7 L265.8,314.9 L264.6,314.0 L264.6,310.2 L263.4,309.0 L265.7,307.1 L264.4,305.4 L261.1,305.8 L261.2,302.3 L258.9,300.4 L260.2,299.6 L259.9,298.0 L264.0,296.2 L263.0,295.3 L264.0,294.5 L263.4,293.5 L264.6,290.2 L260.5,290.1 L258.5,289.0 L258.2,287.4 L263.2,286.2 Z",
+  "shaanxi": "M548.2,269.7 L549.0,272.8 L551.7,272.8 L552.5,274.2 L557.3,274.8 L558.6,275.5 L559.1,276.9 L560.2,276.5 L561.0,278.0 L562.7,278.6 L563.7,277.4 L563.5,278.3 L565.8,278.6 L566.7,280.4 L568.1,280.8 L568.6,280.1 L570.4,280.9 L571.6,285.9 L570.7,288.6 L569.6,288.5 L568.2,289.8 L568.5,293.4 L570.1,295.0 L570.2,298.6 L567.9,299.6 L565.7,299.2 L564.2,299.9 L562.9,299.1 L559.6,300.1 L555.6,299.1 L554.5,300.2 L555.6,302.3 L557.8,304.1 L554.2,305.4 L553.2,304.6 L552.4,305.5 L548.5,305.1 L547.9,306.0 L547.0,306.0 L545.2,303.8 L542.2,302.5 L536.4,302.7 L535.5,304.4 L537.0,307.9 L535.0,308.9 L535.1,310.0 L532.7,311.0 L533.0,312.0 L535.5,311.9 L539.3,314.4 L538.7,316.3 L535.9,315.8 L535.6,316.3 L536.4,316.4 L537.1,318.1 L535.8,318.6 L535.3,321.0 L534.3,321.9 L535.7,322.8 L535.1,323.9 L537.0,326.5 L536.7,328.2 L535.2,328.3 L534.7,326.7 L532.3,326.9 L530.7,327.9 L529.0,326.7 L527.0,326.8 L525.1,328.7 L524.8,330.6 L522.8,330.4 L523.6,332.2 L527.0,333.4 L527.1,334.4 L526.5,333.6 L525.9,334.5 L526.5,334.4 L526.3,337.0 L523.2,338.4 L521.0,338.8 L519.9,338.1 L519.4,338.8 L521.1,341.8 L524.4,340.8 L524.9,339.7 L528.1,339.2 L529.1,339.7 L528.7,340.4 L529.5,341.4 L534.5,343.1 L539.5,341.1 L540.4,341.8 L544.6,341.5 L545.4,342.5 L545.0,344.4 L547.8,346.5 L550.0,344.3 L550.9,344.4 L551.3,346.4 L552.5,346.9 L554.3,346.5 L557.4,349.6 L559.7,350.8 L560.6,349.6 L563.0,349.6 L564.0,348.7 L565.1,349.4 L567.7,348.8 L571.0,351.5 L579.0,355.3 L579.5,356.2 L580.8,356.5 L580.9,357.8 L585.8,357.7 L586.7,356.2 L585.8,355.0 L586.5,354.1 L585.8,352.8 L586.2,349.9 L584.3,348.4 L585.3,345.4 L586.7,344.4 L586.4,343.6 L591.4,343.6 L593.1,344.3 L594.0,343.1 L595.0,343.6 L595.9,342.8 L594.3,339.7 L590.4,338.3 L589.1,338.8 L589.3,335.8 L583.7,334.1 L586.5,332.4 L592.3,333.6 L595.2,333.4 L596.3,334.3 L600.2,334.0 L601.2,332.7 L602.1,333.0 L602.2,334.3 L604.1,335.3 L606.1,333.5 L608.7,332.7 L609.3,331.4 L608.9,327.4 L606.1,325.9 L605.2,323.9 L602.1,322.3 L603.5,321.3 L602.6,319.9 L602.1,320.1 L603.0,317.8 L599.7,316.5 L599.5,315.8 L600.8,314.9 L598.5,312.1 L598.7,310.7 L596.4,309.7 L596.4,305.3 L598.0,303.3 L599.4,298.4 L602.5,294.5 L599.8,285.5 L600.7,279.0 L598.9,276.5 L599.9,275.8 L598.8,275.0 L599.5,272.1 L598.7,271.0 L599.8,271.2 L599.3,270.8 L603.7,266.7 L603.9,265.7 L602.9,265.4 L603.0,264.3 L604.7,263.9 L605.5,262.2 L605.0,260.9 L605.5,260.5 L604.0,259.7 L604.8,258.9 L601.0,255.7 L600.8,251.9 L601.7,251.5 L602.0,250.0 L603.4,249.8 L607.3,246.4 L606.8,244.7 L609.0,240.5 L608.5,239.0 L611.0,237.6 L612.8,233.7 L609.7,232.0 L611.3,229.4 L609.2,229.2 L606.9,230.3 L603.7,234.2 L602.3,234.0 L601.0,232.3 L599.5,232.4 L598.8,233.5 L597.0,231.6 L594.6,231.3 L596.0,234.0 L592.5,235.2 L590.6,234.3 L591.9,235.4 L590.9,236.2 L591.3,236.9 L590.2,236.6 L587.2,238.6 L587.5,239.6 L586.5,240.9 L585.4,241.8 L584.6,241.4 L581.7,243.7 L582.2,244.7 L580.7,244.9 L577.2,247.9 L575.4,252.0 L577.4,253.4 L577.4,254.6 L575.4,256.3 L574.3,254.5 L573.0,254.1 L573.5,255.2 L572.8,260.1 L570.4,260.6 L568.8,260.0 L565.5,261.0 L564.0,260.4 L562.3,261.2 L560.3,260.5 L559.8,258.5 L554.9,256.8 L554.1,258.7 L551.9,258.8 L551.5,260.1 L550.1,260.0 L550.7,260.7 L549.0,261.4 L549.9,261.9 L548.5,263.4 L548.0,265.9 L548.9,267.2 L548.1,267.7 L549.3,268.7 L548.2,269.7 Z",
+  "gansu": "M506.1,264.6 L498.1,264.7 L489.9,258.5 L485.4,257.2 L484.6,254.0 L487.9,252.3 L485.7,248.3 L492.9,244.4 L495.7,240.3 L498.0,239.6 L498.5,237.2 L495.9,233.7 L496.6,231.7 L492.7,231.0 L484.8,233.1 L479.1,237.0 L472.5,235.7 L470.1,234.4 L460.0,237.1 L463.9,240.4 L459.1,244.2 L457.5,243.6 L456.3,244.3 L455.6,243.3 L451.5,242.0 L451.9,241.1 L450.4,240.9 L449.7,239.4 L450.2,238.2 L445.9,239.5 L445.8,238.5 L443.7,238.1 L444.3,236.8 L443.7,232.0 L438.3,232.0 L438.3,230.7 L435.5,230.2 L434.5,227.5 L428.7,225.7 L427.2,224.4 L421.2,224.1 L428.3,221.7 L430.1,219.1 L433.0,217.7 L433.0,213.3 L434.2,212.1 L434.1,210.5 L432.0,207.9 L424.9,206.9 L423.2,208.3 L416.8,208.1 L416.8,210.0 L415.7,211.1 L413.8,209.4 L410.6,210.6 L410.8,212.2 L409.2,211.2 L408.6,209.5 L407.0,210.0 L408.0,211.1 L403.4,212.9 L403.2,207.2 L397.3,204.2 L391.5,198.2 L395.3,195.1 L384.3,176.4 L371.6,177.5 L367.0,179.6 L365.0,182.3 L366.4,182.7 L366.0,184.1 L368.2,185.9 L366.6,187.0 L367.5,189.1 L365.9,190.7 L358.3,192.8 L354.9,194.9 L353.9,196.5 L351.3,193.2 L346.8,194.9 L345.0,197.0 L341.5,197.5 L333.0,203.9 L329.7,207.8 L329.9,209.2 L328.9,211.3 L315.4,212.8 L315.1,217.1 L313.3,219.7 L310.7,230.2 L305.9,234.7 L306.1,237.5 L307.0,238.0 L308.4,236.9 L318.5,235.6 L319.8,237.8 L319.5,239.8 L328.5,239.8 L330.9,240.7 L330.9,241.4 L328.9,241.7 L330.8,243.2 L338.8,242.5 L341.8,249.2 L348.6,247.9 L351.1,248.2 L353.4,250.1 L356.4,250.2 L360.2,248.5 L362.4,249.2 L363.0,250.3 L366.0,252.0 L369.6,252.6 L371.7,250.4 L376.1,251.3 L375.5,249.1 L376.7,247.5 L376.0,247.0 L378.1,246.5 L377.7,246.0 L378.5,245.6 L378.2,245.0 L380.4,245.9 L382.5,245.2 L381.4,240.4 L380.6,240.1 L380.9,237.3 L381.8,236.3 L381.2,235.2 L387.2,235.7 L399.3,242.1 L401.8,240.5 L402.6,237.9 L407.3,239.7 L409.8,237.2 L411.0,237.1 L413.0,238.7 L415.6,239.3 L415.1,240.1 L419.7,242.9 L424.7,247.7 L432.3,251.2 L433.2,251.4 L433.0,249.7 L430.3,247.3 L431.3,246.4 L434.1,247.7 L434.3,248.8 L435.1,248.6 L435.5,249.6 L437.2,250.5 L441.8,250.8 L444.0,252.5 L445.0,252.0 L444.9,254.8 L448.1,255.8 L449.8,257.5 L452.2,258.4 L453.6,257.1 L455.8,257.7 L457.2,259.3 L459.7,260.6 L462.7,259.5 L464.8,262.4 L464.4,263.5 L469.7,266.3 L473.1,269.5 L470.6,270.1 L470.9,271.0 L470.0,271.9 L474.1,274.7 L472.7,275.6 L472.6,276.6 L475.1,278.3 L475.2,280.1 L476.4,282.2 L480.1,284.3 L478.7,284.5 L477.0,286.4 L478.5,287.1 L478.1,290.4 L475.4,290.0 L474.0,291.0 L474.1,292.3 L475.8,294.9 L474.5,295.4 L475.4,295.4 L474.8,296.0 L471.3,294.6 L470.0,296.9 L467.5,297.1 L467.9,298.5 L467.2,299.1 L468.7,299.8 L469.3,301.2 L468.3,301.5 L467.3,303.2 L464.2,304.3 L463.7,305.9 L461.4,306.2 L461.6,310.8 L465.2,312.2 L466.9,314.6 L465.8,314.7 L465.1,316.0 L463.8,315.7 L462.0,318.7 L460.3,318.0 L458.0,319.1 L455.2,317.0 L445.6,314.2 L443.6,315.2 L442.7,317.6 L446.4,322.3 L449.0,323.0 L449.6,323.9 L449.2,326.0 L452.8,326.3 L455.3,325.5 L456.0,325.9 L456.7,328.8 L458.6,328.6 L460.2,327.0 L460.8,327.4 L461.8,329.6 L460.7,331.7 L459.0,332.4 L460.6,335.1 L461.7,333.8 L464.1,333.6 L464.6,332.0 L466.1,333.2 L465.8,331.5 L466.9,330.1 L468.7,330.4 L470.2,329.0 L470.5,328.0 L468.2,326.8 L468.3,324.9 L467.4,325.1 L467.9,324.5 L466.6,323.9 L467.0,323.0 L464.9,321.1 L469.0,320.9 L469.8,319.0 L473.3,319.2 L472.4,318.0 L477.5,315.3 L478.3,315.6 L478.5,317.2 L480.8,317.6 L481.8,319.2 L480.9,319.9 L481.5,320.4 L481.0,321.6 L482.0,322.1 L481.5,323.7 L483.3,323.6 L484.3,324.7 L486.0,324.7 L487.4,323.6 L487.7,325.8 L489.0,325.0 L491.4,326.1 L495.8,325.6 L497.9,326.8 L498.8,330.2 L500.0,331.4 L501.9,331.5 L500.1,331.9 L501.4,335.1 L500.6,336.1 L502.1,336.6 L501.2,337.7 L499.8,337.9 L500.1,339.6 L505.6,342.4 L508.6,342.4 L509.5,343.4 L511.9,342.6 L513.2,343.5 L518.7,341.2 L517.8,339.5 L518.3,338.0 L521.7,338.8 L526.3,337.0 L526.5,334.4 L525.9,334.5 L526.5,333.6 L527.1,334.4 L527.0,333.4 L523.6,332.2 L522.8,330.4 L524.8,330.6 L525.1,328.7 L527.0,326.8 L529.0,326.7 L530.7,327.9 L532.3,326.9 L534.7,326.7 L535.2,328.3 L536.7,328.2 L537.0,326.5 L535.1,323.9 L535.7,322.8 L534.3,321.9 L535.3,321.0 L535.8,318.6 L537.1,318.1 L536.4,316.4 L535.6,316.3 L535.9,315.8 L538.7,316.3 L539.3,314.4 L535.5,311.9 L533.0,312.0 L532.7,311.0 L535.1,310.0 L535.0,308.9 L537.0,307.9 L535.5,304.4 L536.4,302.7 L542.2,302.5 L545.2,303.8 L547.0,306.0 L547.9,306.0 L548.5,305.1 L552.4,305.5 L553.2,304.6 L554.2,305.4 L557.8,304.3 L554.5,300.2 L555.9,299.0 L559.6,300.1 L562.9,299.1 L564.2,299.9 L565.7,299.2 L569.5,299.3 L570.4,297.6 L570.2,295.4 L568.5,293.4 L568.2,289.8 L569.6,288.5 L570.7,288.6 L571.7,285.4 L570.1,280.5 L566.7,280.4 L565.8,278.6 L563.5,278.3 L563.7,277.4 L562.3,278.5 L560.1,277.3 L560.2,276.5 L559.1,276.9 L558.6,275.5 L557.3,274.8 L552.5,274.2 L551.7,272.8 L549.0,272.8 L548.3,269.8 L546.8,269.0 L543.8,269.6 L542.3,268.9 L542.2,269.7 L540.3,268.7 L539.8,269.9 L537.6,269.1 L538.4,271.1 L538.1,272.0 L537.1,272.4 L536.4,271.8 L538.0,273.3 L537.9,275.7 L536.0,276.0 L535.6,277.4 L534.8,277.5 L535.0,278.6 L533.5,278.4 L536.1,279.9 L535.9,282.8 L535.2,282.6 L535.8,283.3 L537.5,283.0 L541.2,284.1 L543.2,286.2 L543.0,287.9 L542.5,288.3 L542.4,288.7 L542.3,288.5 L542.2,288.2 L542.1,288.2 L542.3,288.7 L542.5,288.7 L542.7,288.5 L543.0,288.7 L541.5,289.6 L542.7,290.9 L539.6,292.8 L537.3,291.9 L534.7,292.8 L535.8,298.3 L533.4,300.2 L531.5,297.4 L530.4,297.0 L529.3,297.9 L529.2,295.7 L525.8,295.1 L524.9,296.0 L524.6,294.7 L522.6,292.9 L523.6,292.1 L522.3,291.8 L520.6,292.8 L518.8,291.9 L518.4,290.7 L517.5,290.9 L517.9,290.1 L516.7,289.3 L517.0,287.2 L519.7,285.3 L517.3,279.6 L515.4,278.8 L515.8,278.3 L514.7,276.2 L516.9,275.2 L515.9,273.5 L514.4,273.0 L514.1,271.4 L510.8,270.8 L508.6,267.6 L505.5,268.0 L505.2,266.5 L506.8,265.6 L506.0,265.5 L506.1,264.6 Z M525.9,296.7 L528.6,296.1 L525.9,297.3 L525.9,296.7 Z",
+  "qinghai": "M444.9,254.8 L445.0,252.0 L444.0,252.5 L441.8,250.8 L437.2,250.5 L435.5,249.6 L435.1,248.6 L434.3,248.8 L434.1,247.7 L431.3,246.4 L430.3,247.3 L433.0,249.7 L433.2,251.4 L425.0,247.9 L419.7,242.9 L415.1,240.1 L415.6,239.3 L413.0,238.7 L411.0,237.1 L409.8,237.2 L407.3,239.7 L402.6,237.9 L401.8,240.5 L399.3,242.1 L387.2,235.7 L381.7,235.1 L380.9,235.3 L381.8,236.3 L380.5,239.0 L382.5,245.2 L380.4,245.9 L378.2,245.0 L378.5,245.6 L377.7,246.0 L378.1,246.5 L376.0,247.0 L376.7,247.5 L375.5,249.1 L376.1,251.3 L371.7,250.4 L369.6,252.6 L366.0,252.0 L363.0,250.3 L362.4,249.2 L360.2,248.5 L356.4,250.2 L353.4,250.1 L351.1,248.2 L348.6,247.9 L341.8,249.2 L338.8,242.5 L330.8,243.2 L328.9,241.7 L330.9,241.4 L330.9,240.7 L328.5,239.8 L319.5,239.8 L319.8,237.8 L318.5,235.6 L308.4,236.9 L306.5,238.6 L304.5,238.6 L285.9,243.4 L278.0,244.0 L277.8,245.2 L275.3,245.9 L274.7,246.9 L270.1,246.9 L269.7,248.2 L270.8,248.5 L270.1,249.4 L272.4,251.1 L273.6,251.1 L273.7,250.0 L276.5,249.7 L276.3,259.4 L280.7,260.8 L283.1,263.4 L285.3,263.6 L287.2,268.0 L288.6,268.7 L289.2,271.0 L287.1,270.9 L284.7,272.5 L281.7,272.7 L279.6,274.7 L279.9,278.1 L284.7,279.0 L284.5,282.4 L285.3,283.0 L284.9,283.6 L285.7,284.2 L285.8,286.2 L283.7,286.0 L282.9,287.2 L281.5,287.4 L278.6,285.5 L271.7,285.1 L268.1,283.2 L266.9,286.6 L263.2,286.2 L260.6,287.2 L258.4,287.0 L258.5,289.0 L260.5,290.1 L264.6,290.2 L263.4,293.5 L264.0,294.5 L263.0,295.3 L264.0,296.2 L259.9,298.0 L260.2,299.6 L258.9,300.4 L261.2,302.3 L261.1,305.8 L264.4,305.4 L265.7,307.1 L263.4,309.0 L264.6,310.2 L264.6,314.0 L265.8,314.9 L264.9,317.7 L262.9,318.3 L262.0,319.8 L264.5,322.7 L266.9,323.7 L266.3,324.7 L268.0,325.5 L267.7,327.3 L269.2,328.1 L269.3,329.1 L271.8,329.9 L273.8,332.2 L275.7,332.5 L279.3,334.6 L286.5,335.7 L287.8,334.5 L291.1,335.7 L292.2,335.1 L297.7,337.7 L299.7,339.8 L303.6,339.0 L304.1,339.4 L303.6,340.9 L304.5,341.4 L306.1,340.7 L310.7,341.4 L311.6,340.7 L314.5,341.8 L316.9,341.2 L317.7,343.0 L320.5,342.4 L322.8,344.6 L324.1,344.1 L325.0,345.4 L328.2,343.8 L330.0,344.3 L330.7,345.5 L335.1,346.2 L336.0,344.8 L338.8,344.7 L339.2,343.5 L340.3,343.9 L342.7,342.2 L347.8,346.5 L352.7,346.9 L353.3,347.5 L350.6,347.9 L350.3,348.6 L353.0,348.0 L354.1,350.8 L356.2,350.6 L356.4,352.2 L355.9,352.5 L356.4,353.1 L355.5,353.2 L354.9,354.3 L357.4,357.4 L361.1,357.1 L362.5,358.5 L363.7,356.2 L364.9,356.2 L367.7,358.3 L367.9,359.8 L369.4,358.7 L369.1,357.3 L368.2,356.9 L368.4,354.8 L371.6,354.5 L373.0,357.0 L377.9,358.6 L379.0,357.7 L377.7,356.2 L378.5,354.9 L377.1,352.8 L379.4,353.8 L379.8,353.0 L380.8,353.3 L380.5,352.4 L381.1,352.1 L384.2,352.8 L385.4,352.5 L385.1,351.5 L386.5,351.9 L385.8,350.2 L386.3,348.5 L388.3,348.2 L387.9,346.3 L387.1,346.0 L387.8,345.1 L387.1,344.1 L388.8,343.6 L389.7,344.5 L393.4,344.6 L388.4,341.7 L387.2,338.6 L387.6,337.6 L390.0,337.0 L389.7,336.5 L390.4,336.3 L389.5,334.1 L390.9,333.2 L391.7,331.3 L393.8,330.1 L390.6,329.3 L390.1,327.4 L388.3,326.9 L388.4,324.5 L387.5,323.3 L388.0,322.3 L392.0,321.7 L392.9,319.9 L392.4,318.4 L394.7,317.1 L401.2,319.2 L404.3,319.1 L404.9,320.7 L404.4,322.6 L408.2,326.1 L407.9,326.8 L409.9,329.0 L410.1,332.2 L410.8,332.4 L411.2,333.9 L417.2,336.3 L418.3,338.8 L420.2,338.5 L422.9,339.4 L425.8,341.3 L426.9,338.7 L426.5,337.8 L427.9,337.7 L428.4,336.1 L429.5,337.6 L432.0,339.1 L432.5,341.5 L431.7,342.3 L432.4,342.9 L433.7,343.3 L434.4,341.1 L436.7,340.9 L436.4,341.8 L437.2,341.3 L439.1,343.8 L440.7,344.6 L441.0,343.0 L441.9,343.0 L441.4,342.2 L445.3,343.4 L447.7,342.1 L448.3,342.8 L450.1,341.4 L450.3,339.7 L448.4,338.3 L448.6,337.0 L449.5,337.1 L448.5,333.2 L449.5,332.4 L451.3,332.5 L452.7,334.3 L453.0,333.2 L454.3,333.1 L456.8,335.2 L458.5,332.5 L457.0,331.6 L457.2,330.6 L458.9,329.5 L459.1,328.1 L456.7,328.8 L456.0,325.9 L455.3,325.5 L452.8,326.3 L449.2,326.0 L449.6,323.9 L449.0,323.0 L446.4,322.3 L442.7,317.6 L443.3,315.8 L444.9,314.3 L450.2,315.1 L451.9,316.3 L455.9,317.3 L458.4,319.2 L460.3,318.0 L462.0,318.7 L463.8,315.7 L465.1,316.0 L465.8,314.7 L466.9,314.6 L465.2,312.2 L461.6,310.8 L461.4,306.2 L463.7,305.9 L464.2,304.3 L467.3,303.2 L468.3,301.5 L469.3,301.2 L468.7,299.8 L467.2,299.1 L467.9,298.5 L467.5,297.1 L470.0,296.9 L471.3,294.6 L474.8,296.0 L475.4,295.4 L474.5,295.5 L475.8,294.9 L474.1,292.3 L474.0,291.0 L475.4,290.0 L478.1,290.4 L478.5,287.1 L477.0,286.4 L478.7,284.5 L480.1,284.3 L476.4,282.2 L475.2,280.1 L475.1,278.3 L472.6,276.6 L472.7,275.6 L474.1,274.7 L470.0,271.9 L470.9,271.0 L470.6,270.1 L473.1,269.7 L472.5,268.5 L464.4,263.5 L464.8,262.4 L462.7,259.5 L459.7,260.6 L457.2,259.3 L456.2,257.8 L453.6,257.1 L452.2,258.4 L449.1,257.1 L446.1,254.8 L444.9,254.8 Z",
+  "ningxia": "M554.4,257.2 L550.7,256.0 L551.0,255.0 L546.9,252.4 L543.0,252.8 L535.5,249.7 L537.4,248.6 L539.1,243.3 L543.2,239.5 L543.4,238.2 L541.7,237.1 L540.5,234.6 L540.5,232.7 L537.4,232.4 L535.9,234.2 L532.2,234.1 L532.3,236.2 L530.0,236.0 L529.0,238.5 L527.2,240.2 L527.5,241.0 L525.9,242.1 L524.7,249.0 L525.5,250.1 L524.1,251.5 L523.8,253.0 L525.1,254.9 L523.9,258.3 L521.5,258.6 L521.1,259.8 L517.4,259.6 L514.2,260.5 L511.8,261.9 L502.2,262.9 L501.8,263.7 L499.8,264.3 L506.1,264.6 L506.0,265.5 L506.8,265.6 L505.2,266.5 L505.5,268.0 L508.6,267.6 L510.8,270.8 L514.1,271.4 L514.4,273.0 L515.9,273.5 L516.9,275.2 L514.7,276.2 L515.8,278.3 L515.4,278.8 L517.3,279.6 L519.7,285.3 L517.0,287.2 L516.7,289.3 L517.9,290.1 L517.5,290.9 L518.4,290.7 L518.8,291.9 L520.6,292.8 L522.3,291.8 L523.6,292.1 L522.6,292.9 L524.6,294.7 L524.9,296.0 L525.8,295.1 L529.2,295.7 L529.3,297.9 L530.4,297.0 L531.5,297.4 L531.8,298.6 L533.5,300.2 L535.8,298.3 L534.7,292.8 L537.3,291.9 L539.6,292.8 L542.7,290.9 L541.5,289.6 L543.0,288.7 L542.7,288.5 L542.5,288.7 L542.3,288.7 L542.1,288.2 L542.2,288.2 L542.3,288.5 L542.4,288.7 L542.5,288.3 L543.0,287.9 L543.2,286.2 L541.2,284.1 L537.5,283.0 L535.8,283.3 L535.2,282.6 L535.9,282.8 L536.1,279.9 L533.5,278.4 L535.0,278.6 L534.8,277.5 L535.6,277.4 L536.0,276.0 L537.9,275.7 L538.0,273.3 L537.5,273.3 L536.4,271.8 L537.1,272.4 L538.4,271.1 L537.4,269.3 L539.8,269.9 L540.3,268.7 L542.2,269.7 L542.3,268.9 L543.8,269.6 L546.8,269.0 L548.8,269.7 L549.3,268.7 L548.1,267.7 L548.9,267.2 L548.1,264.9 L549.9,261.9 L549.0,261.4 L550.7,260.7 L550.1,260.0 L551.5,260.1 L551.9,258.8 L554.1,258.7 L554.4,257.2 Z M528.6,296.1 L525.9,296.7 L525.9,297.3 L528.6,296.1 Z",
+  "xinjiang": "M371.6,177.5 L371.2,174.7 L363.3,168.5 L363.0,166.2 L357.6,156.6 L354.3,156.2 L355.7,151.8 L349.0,152.5 L344.7,151.1 L342.7,149.3 L338.7,148.2 L336.3,145.7 L325.1,141.0 L316.3,140.2 L314.7,139.5 L308.3,140.3 L304.3,140.1 L301.9,139.0 L293.2,139.1 L291.4,137.7 L290.2,138.5 L286.1,136.8 L282.2,137.2 L282.4,136.2 L280.9,135.5 L280.4,133.3 L278.8,132.3 L278.7,131.4 L279.5,128.4 L284.5,123.5 L284.4,121.8 L282.4,118.8 L285.3,114.8 L284.4,114.3 L285.0,112.2 L283.2,110.4 L282.6,108.2 L280.3,107.6 L277.0,104.1 L275.8,102.3 L276.4,101.2 L275.4,100.7 L275.5,99.3 L273.6,97.3 L274.2,97.0 L270.0,95.6 L268.9,93.0 L264.1,93.9 L260.8,90.5 L252.7,91.3 L250.6,89.3 L245.8,88.2 L244.7,86.6 L245.3,85.6 L243.9,84.5 L242.7,84.7 L241.2,83.5 L235.1,81.8 L234.7,81.3 L237.0,79.4 L232.6,78.0 L231.2,76.8 L231.4,76.0 L233.9,75.1 L232.8,74.1 L233.3,72.9 L232.5,71.9 L227.4,72.4 L227.5,73.0 L226.2,73.5 L221.4,72.2 L217.7,72.5 L214.9,74.8 L215.0,76.2 L216.2,77.5 L215.1,78.3 L215.5,79.3 L212.4,82.3 L206.5,84.0 L199.5,84.3 L196.3,87.9 L195.3,90.6 L196.7,99.3 L197.8,100.3 L198.0,102.9 L195.4,106.6 L190.2,106.6 L185.6,109.7 L182.6,107.4 L169.1,108.0 L163.5,106.5 L160.1,104.6 L158.4,104.6 L156.5,103.6 L154.6,103.9 L152.2,110.8 L151.4,111.2 L145.4,124.3 L143.5,124.9 L143.5,127.4 L142.3,130.1 L142.5,131.4 L146.8,133.3 L147.7,134.6 L146.9,137.0 L145.8,137.3 L142.7,136.3 L136.8,136.5 L134.5,134.0 L120.1,138.1 L117.4,137.4 L115.1,138.5 L113.4,138.2 L111.6,139.6 L107.2,139.4 L103.8,141.7 L104.9,142.2 L105.5,143.6 L108.2,142.8 L109.0,144.5 L112.1,146.4 L111.2,148.8 L112.1,151.9 L111.9,154.7 L112.7,155.3 L113.9,159.7 L117.7,165.0 L116.6,167.6 L118.1,168.0 L118.5,170.2 L118.4,170.8 L115.1,170.9 L111.6,172.7 L115.2,174.8 L109.7,175.9 L108.2,179.4 L110.0,181.0 L108.8,182.3 L110.2,185.5 L108.2,186.1 L107.7,187.0 L108.6,188.1 L108.0,188.8 L104.1,188.7 L101.7,191.2 L94.5,192.5 L92.6,194.0 L84.5,196.8 L83.6,198.1 L75.6,199.6 L75.1,202.0 L70.3,203.4 L70.2,204.9 L69.3,205.4 L64.7,205.9 L62.7,205.1 L59.5,205.7 L56.8,204.6 L54.9,205.3 L52.9,206.6 L52.4,208.7 L51.0,209.7 L51.2,212.0 L49.6,213.3 L49.3,214.6 L46.1,216.6 L45.0,215.0 L43.4,215.9 L39.8,216.1 L39.2,217.4 L37.7,216.8 L35.7,217.6 L35.2,216.3 L36.1,214.4 L34.8,213.8 L34.0,211.4 L28.2,214.8 L24.2,214.7 L21.7,213.7 L21.0,214.9 L22.8,216.7 L19.5,216.5 L18.9,217.7 L17.6,217.8 L14.0,220.6 L12.2,220.1 L8.7,220.6 L7.2,221.8 L7.6,222.3 L5.5,225.8 L6.8,226.7 L7.3,228.8 L5.9,230.8 L1.9,230.9 L1.2,232.1 L0.0,232.4 L0.8,232.8 L0.6,234.2 L3.3,236.4 L3.8,238.2 L5.1,237.9 L5.4,238.5 L5.2,239.9 L3.9,239.6 L3.2,240.8 L4.9,245.0 L8.0,246.4 L9.4,246.1 L9.1,245.3 L10.3,243.9 L14.2,244.2 L18.3,245.0 L22.1,247.0 L22.2,248.2 L20.9,249.4 L21.4,253.1 L23.1,254.5 L23.0,257.4 L24.5,258.5 L22.6,260.5 L23.4,262.2 L26.5,263.9 L26.6,265.5 L22.4,267.6 L21.3,267.8 L20.0,266.6 L18.9,267.4 L16.6,267.3 L15.6,268.9 L16.1,270.1 L17.4,270.8 L19.5,269.8 L20.1,270.9 L21.9,270.4 L22.6,272.4 L23.4,271.5 L26.6,270.9 L28.3,271.9 L30.9,272.1 L31.7,275.8 L34.8,275.1 L38.3,276.7 L40.7,279.9 L41.1,281.1 L40.4,282.3 L41.7,283.9 L40.7,284.0 L40.8,285.0 L39.5,285.5 L39.8,286.8 L42.2,287.5 L43.3,290.6 L46.5,290.6 L46.4,290.1 L49.9,289.0 L50.2,291.5 L51.8,291.9 L52.9,293.4 L54.3,293.2 L59.9,295.6 L61.7,295.2 L63.1,296.4 L68.0,296.7 L70.1,295.6 L71.5,296.5 L75.3,296.1 L73.3,298.2 L73.2,300.3 L76.3,304.6 L75.9,305.3 L76.8,306.1 L76.4,308.7 L77.4,309.1 L77.5,310.3 L79.7,310.7 L80.2,311.5 L81.7,311.0 L82.3,312.1 L84.5,311.9 L87.5,314.6 L88.6,314.1 L89.9,315.0 L89.4,313.9 L91.8,313.1 L93.3,313.6 L102.6,312.4 L104.3,306.5 L106.1,305.7 L106.0,303.5 L108.9,302.1 L109.7,300.8 L111.3,300.6 L110.0,298.7 L112.5,296.7 L113.8,297.7 L116.1,297.6 L116.7,298.6 L121.2,299.0 L123.2,297.4 L125.2,298.8 L128.9,298.6 L130.1,300.2 L132.8,300.3 L138.2,299.0 L138.8,298.4 L138.5,296.7 L143.0,295.2 L143.4,293.4 L145.5,292.4 L149.9,293.7 L150.9,292.8 L153.7,293.1 L153.9,295.8 L156.1,297.5 L158.1,297.2 L164.2,298.6 L170.5,297.2 L173.3,298.2 L177.8,296.3 L177.7,295.1 L187.6,291.8 L191.3,291.2 L192.7,292.6 L196.4,293.5 L197.9,291.8 L202.1,291.3 L204.2,290.0 L206.1,287.2 L205.9,285.6 L207.4,284.9 L208.8,285.0 L210.1,284.0 L212.9,284.1 L215.4,282.8 L217.4,283.4 L221.5,282.9 L225.0,280.8 L228.3,282.2 L243.1,279.8 L244.9,280.2 L245.4,281.3 L247.8,282.9 L250.0,281.8 L253.7,283.6 L255.6,283.0 L256.3,283.9 L262.7,286.2 L266.9,286.6 L266.8,285.6 L268.5,283.2 L271.7,285.1 L278.6,285.5 L281.7,287.4 L282.9,287.2 L283.7,286.0 L286.1,285.9 L284.5,282.4 L284.7,279.0 L279.9,278.1 L279.8,274.2 L281.7,272.7 L284.7,272.5 L286.6,271.1 L289.1,271.1 L289.0,270.0 L288.6,268.7 L287.2,268.0 L285.3,263.6 L283.1,263.4 L280.7,260.8 L276.3,259.4 L276.5,249.7 L273.7,250.0 L273.6,251.1 L272.4,251.1 L270.1,249.4 L270.8,248.5 L269.7,248.2 L269.7,247.1 L274.7,246.9 L275.3,245.9 L277.8,245.2 L278.0,244.0 L285.9,243.4 L307.1,238.3 L306.1,237.5 L305.9,234.7 L310.7,230.2 L313.3,219.7 L315.1,217.1 L315.4,212.8 L328.9,211.3 L329.9,209.2 L329.7,207.8 L333.0,203.9 L341.5,197.5 L345.0,197.0 L346.8,194.9 L351.3,193.2 L353.9,196.5 L354.9,194.9 L358.3,192.8 L365.9,190.7 L367.5,189.1 L366.6,187.0 L368.2,185.9 L366.0,184.1 L366.4,182.7 L365.0,182.3 L365.7,180.6 L371.6,177.5 Z",
+  "hongkong": "M662.9,508.9 L660.2,507.9 L657.6,509.1 L656.2,511.0 L659.4,511.1 L659.7,511.9 L661.8,512.2 L662.0,512.8 L662.7,512.2 L661.7,511.2 L662.1,510.7 L663.0,511.0 L663.2,511.4 L663.6,511.3 L664.0,510.0 L662.8,509.2 L661.1,510.4 L660.5,509.7 L662.9,508.9 Z M658.4,511.4 L656.5,512.5 L655.9,512.3 L655.0,513.7 L657.6,513.6 L658.4,511.4 Z M661.3,512.5 L659.8,512.4 L659.5,512.6 L660.8,513.3 L661.2,513.9 L661.7,513.6 L661.3,512.5 Z M660.0,513.6 L659.3,513.5 L659.7,514.2 L660.0,513.6 Z M656.9,512.0 L655.8,512.0 L655.9,512.3 L656.9,512.0 Z M659.5,511.7 L658.9,511.2 L659.1,511.8 L659.5,511.7 Z M662.7,510.9 L662.5,511.3 L662.8,511.5 L662.7,510.9 Z M658.1,513.8 L657.9,513.8 L657.9,513.9 L658.1,513.8 Z M661.8,514.5 L661.9,514.2 L661.6,514.4 L661.8,514.5 Z M662.4,513.1 L662.2,512.9 L662.2,513.2 L662.4,513.1 Z M660.2,513.4 L660.2,513.1 L659.9,513.1 L660.2,513.4 Z M663.5,509.4 L663.3,509.2 L663.4,509.5 L663.5,509.4 Z M662.9,511.7 L662.7,511.6 L662.8,511.8 L662.9,511.7 Z",
+  "macau": "M651.0,515.0 L650.1,514.4 L650.3,515.3 L651.0,515.0 Z M650.4,514.0 L650.0,513.6 L650.0,514.2 L650.4,514.0 Z",
+  "jiangsu": "M743.6,303.5 L742.6,302.0 L740.8,302.5 L740.7,303.2 L736.5,303.6 L736.4,305.1 L734.0,308.2 L735.1,308.7 L733.5,309.4 L731.1,308.8 L729.3,310.5 L729.1,313.4 L725.8,314.3 L724.5,312.5 L725.5,311.6 L723.7,311.1 L724.1,309.7 L721.9,309.3 L719.2,309.8 L719.1,311.9 L717.3,311.5 L715.8,312.9 L714.1,312.8 L712.3,310.9 L710.8,311.2 L710.1,313.2 L708.7,312.2 L708.3,309.9 L707.1,309.8 L707.5,309.0 L705.7,306.2 L702.7,304.5 L702.7,305.5 L700.2,305.1 L697.2,305.8 L695.9,308.2 L695.9,309.9 L697.0,309.8 L699.7,312.2 L699.3,312.5 L702.3,312.9 L703.5,314.2 L705.7,314.1 L705.8,315.8 L707.0,316.5 L706.6,317.7 L708.6,319.2 L712.0,319.0 L712.9,320.1 L714.5,319.5 L715.4,320.8 L716.3,319.9 L717.7,322.4 L718.5,322.4 L718.2,325.0 L725.5,324.7 L724.3,326.8 L724.2,329.1 L723.3,328.8 L721.5,333.0 L723.1,334.6 L725.3,333.3 L725.9,333.7 L725.9,335.8 L727.5,337.5 L726.1,338.1 L726.4,339.3 L727.3,339.4 L728.5,341.5 L734.7,341.1 L734.5,339.4 L735.6,339.2 L736.2,337.5 L738.7,337.5 L740.3,339.6 L741.7,339.7 L742.4,343.3 L742.1,343.9 L741.6,343.5 L740.2,345.7 L736.8,343.6 L731.7,343.6 L732.2,345.4 L733.7,345.5 L733.9,347.8 L732.9,349.8 L730.7,350.0 L730.6,351.2 L728.9,352.0 L728.4,354.3 L730.2,355.1 L730.3,356.8 L731.3,357.6 L732.9,357.2 L733.7,357.8 L733.2,359.1 L734.1,359.3 L735.0,358.4 L735.5,359.5 L736.6,359.7 L736.8,362.3 L735.9,363.4 L734.7,363.3 L734.3,365.0 L735.4,365.9 L740.0,365.8 L741.7,364.7 L743.0,365.4 L744.3,365.3 L744.4,364.7 L744.6,366.4 L748.2,367.7 L749.5,366.9 L753.5,366.8 L754.8,369.1 L757.1,370.5 L760.9,370.5 L760.9,371.6 L762.0,370.9 L763.1,373.6 L764.1,372.3 L766.5,371.5 L766.1,370.2 L769.4,369.5 L769.2,367.4 L772.3,367.2 L772.2,365.2 L773.8,365.0 L772.9,363.6 L773.6,362.4 L777.4,360.7 L772.8,357.1 L774.0,356.2 L776.1,355.4 L778.5,357.1 L785.4,359.2 L786.8,357.6 L783.2,352.3 L778.4,351.1 L779.6,350.7 L777.9,350.4 L779.1,349.5 L778.0,346.7 L770.5,343.3 L770.3,342.0 L769.5,341.8 L770.4,341.4 L770.7,338.9 L769.8,339.0 L769.7,336.5 L768.2,336.1 L769.0,336.0 L768.5,333.1 L767.9,333.2 L766.0,329.2 L763.8,327.8 L764.4,326.1 L760.3,318.8 L759.5,315.6 L755.1,313.5 L749.3,311.9 L746.1,309.4 L746.9,308.6 L742.4,307.6 L742.1,304.0 L742.9,303.0 L743.6,303.5 Z M746.8,308.1 L745.9,307.9 L744.9,308.0 L746.8,308.1 Z M780.4,349.5 L779.9,349.5 L779.9,350.2 L780.3,349.7 L780.4,350.4 L780.4,349.5 Z M777.8,344.7 L778.2,344.7 L777.7,344.6 L777.8,344.7 Z",
+  "taiwan": "M780.5,515.7 L779.5,516.3 L780.9,517.1 L780.5,515.7 Z M760.9,511.4 L761.3,511.5 L761.2,511.3 L760.9,511.4 Z M759.5,507.1 L759.3,507.1 L760.2,508.0 L759.5,507.1 Z M779.5,506.0 L778.9,506.5 L779.4,506.7 L779.5,506.0 Z M745.6,497.6 L745.9,497.1 L745.4,497.2 L745.6,497.6 Z M744.2,495.5 L744.2,495.4 L743.9,495.4 L744.2,495.5 Z M747.0,494.8 L746.8,494.7 L746.7,494.9 L747.0,494.8 Z M755.3,493.2 L756.3,492.1 L755.0,493.1 L755.3,493.2 Z M749.4,490.8 L747.9,491.1 L748.6,491.7 L748.1,492.4 L750.0,491.6 L749.4,490.8 Z M747.1,491.5 L746.9,490.4 L746.7,491.5 L747.1,491.5 Z M748.6,489.8 L747.7,489.9 L748.6,490.5 L748.6,489.8 Z M757.5,489.0 L757.7,488.6 L757.5,488.6 L757.5,489.0 Z M748.9,488.5 L748.7,488.3 L748.5,488.6 L748.9,488.5 Z M760.9,483.3 L761.6,483.3 L761.8,482.9 L760.9,483.3 Z M786.5,470.6 L786.8,470.4 L786.5,470.5 L786.5,470.6 Z M780.2,463.2 L777.9,464.9 L778.6,465.3 L778.7,466.0 L778.0,465.2 L771.8,467.6 L769.7,472.1 L766.7,474.4 L762.7,480.4 L762.8,481.3 L761.2,482.8 L762.1,482.3 L762.1,482.9 L757.7,488.2 L758.3,488.3 L757.3,490.1 L757.5,492.2 L756.9,492.3 L757.7,494.3 L755.6,499.7 L757.8,501.2 L758.3,503.9 L759.5,505.5 L759.1,506.5 L760.6,508.2 L759.9,508.5 L762.8,509.7 L765.3,512.0 L766.7,515.6 L766.1,516.7 L766.8,518.4 L767.4,517.8 L769.0,518.8 L769.5,511.6 L770.9,508.0 L771.8,506.2 L774.0,504.7 L774.3,503.2 L777.9,498.7 L777.7,497.3 L778.8,495.4 L781.7,484.2 L781.3,482.9 L785.4,475.6 L784.7,470.5 L787.5,467.9 L786.5,467.5 L786.1,465.9 L782.7,465.2 L781.3,463.4 L780.2,463.2 Z M789.4,459.8 L789.0,459.7 L789.2,460.3 L789.4,459.8 Z M788.9,457.4 L788.5,457.7 L788.8,457.9 L788.9,457.4 Z M811.3,456.2 L812.0,455.5 L810.9,455.6 L811.3,456.2 Z M812.5,455.2 L812.4,455.0 L812.3,455.2 L812.5,455.2 Z M815.1,452.9 L814.8,452.5 L814.5,452.9 L815.1,452.9 Z M829.4,453.0 L829.1,452.5 L828.7,453.1 L829.4,453.0 Z"
+};
+
+const svgNS = 'http://www.w3.org/2000/svg';
+let visitedOrder = [];
+let activeId = null;
+
+function typeMarkerShape(type){
+  if(type==='province'){
+    const c = document.createElementNS(svgNS,'circle');
+    c.setAttribute('r','3.4'); c.setAttribute('class','shape'); return c;
+  } else if(type==='municipality'){
+    const r = document.createElementNS(svgNS,'rect');
+    r.setAttribute('x','-3.4'); r.setAttribute('y','-3.4');
+    r.setAttribute('width','6.8'); r.setAttribute('height','6.8');
+    r.setAttribute('class','shape'); return r;
+  } else if(type==='region'){
+    const p = document.createElementNS(svgNS,'polygon');
+    p.setAttribute('points','0,-4.2 3.9,3.4 -3.9,3.4');
+    p.setAttribute('class','shape'); return p;
+  } else {
+    const c = document.createElementNS(svgNS,'circle');
+    c.setAttribute('r','2.1'); c.setAttribute('class','shape'); return c;
+  }
+}
+
+function buildMarkers(){
+  const layer = document.getElementById('markers');
+  const hoverName = document.getElementById('hover-name');
+  const hoverZh = document.getElementById('hover-zh');
+
+  PROVINCES.forEach(p => {
+    const g = document.createElementNS(svgNS,'g');
+    g.setAttribute('class','marker');
+    g.setAttribute('tabindex','0');
+    g.setAttribute('role','button');
+    g.setAttribute('aria-label', p.en);
+    g.dataset.id = p.id;
+
+    const shapePath = document.createElementNS(svgNS,'path');
+    shapePath.setAttribute('class','province-shape');
+    shapePath.setAttribute('d', PATHS[p.id]);
+    g.appendChild(shapePath);
+
+    const hit = document.createElementNS(svgNS,'circle');
+    hit.setAttribute('class','hit-boost');
+    hit.setAttribute('cx', p.x); hit.setAttribute('cy', p.y); hit.setAttribute('r','9');
+    g.appendChild(hit);
+
+    const tg = document.createElementNS(svgNS,'g');
+    tg.setAttribute('class','type-marker');
+    tg.setAttribute('transform', `translate(${p.x},${p.y})`);
+    tg.appendChild(typeMarkerShape(p.type));
+    g.appendChild(tg);
+
+    function open(){ selectProvince(p.id); }
+    g.addEventListener('click', open);
+    g.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(); }});
+
+    g.addEventListener('mouseenter', () => {
+      hoverName.textContent = p.en;
+      hoverName.classList.remove('empty');
+      hoverZh.textContent = p.zh;
+    });
+    g.addEventListener('focus', () => {
+      hoverName.textContent = p.en;
+      hoverName.classList.remove('empty');
+      hoverZh.textContent = p.zh;
+    });
+    g.addEventListener('mouseleave', () => {
+      hoverName.textContent = 'move over a region';
+      hoverName.classList.add('empty');
+      hoverZh.textContent = '';
+    });
+
+    layer.appendChild(g);
+  });
+}
+
+function selectProvince(id){
+  activeId = id;
+  document.querySelectorAll('.marker').forEach(m => m.classList.toggle('active', m.dataset.id===id));
+  const p = PROVINCES.find(x => x.id===id);
+  document.getElementById('panel-empty').style.display = 'none';
+  const content = document.getElementById('panel-content');
+  content.style.display = 'block';
+
+  const typeLabel = {province:'Province', municipality:'Municipality', region:'Autonomous region', sar:'Special administrative region'}[p.type];
+  document.getElementById('p-type').textContent = `${typeLabel} · ${p.region}`;
+  document.getElementById('p-name').textContent = p.en;
+  document.getElementById('p-zh').textContent = p.zh;
+  document.getElementById('p-capital').innerHTML = p.capital==='—' ? '' : `Capital: <b>${p.capital}</b>`;
+  document.getElementById('p-dish').textContent = p.dish;
+  document.getElementById('p-culture').textContent = p.culture;
+  document.getElementById('p-fact').textContent = p.fact;
+
+  const noteEl = document.getElementById('p-note');
+  if(p.note){ noteEl.textContent = p.note; noteEl.style.display = 'block'; }
+  else { noteEl.style.display = 'none'; }
+
+  const btn = document.getElementById('explore-btn');
+  const isVisited = visitedOrder.includes(id);
+  btn.textContent = isVisited ? 'Explored ✓' : 'Mark as explored';
+  btn.classList.toggle('done', isVisited);
+  btn.onclick = () => toggleExplored(id);
+}
+
+function toggleExplored(id){
+  const idx = visitedOrder.indexOf(id);
+  if(idx===-1){ visitedOrder.push(id); }
+  else { visitedOrder.splice(idx,1); }
+  document.querySelector(`.marker[data-id="${id}"]`)?.classList.toggle('explored', visitedOrder.includes(id));
+  updateProgress();
+  drawTrail();
+  saveProgress();
+  if(activeId===id) selectProvince(id);
+}
+
+function updateProgress(){
+  document.querySelector('#progress-count').firstChild.textContent = `${visitedOrder.length} `;
+}
+
+function drawTrail(){
+  const trail = document.getElementById('journey-trail');
+  const pts = visitedOrder.map(id => {
+    const p = PROVINCES.find(x=>x.id===id);
+    return `${p.x},${p.y}`;
+  }).join(' ');
+  trail.setAttribute('points', pts);
+}
+
+async function saveProgress(){
+  try{
+    await window.storage.set('explored-provinces', JSON.stringify(visitedOrder), false);
+  } catch(err){ console.error('Could not save progress', err); }
+}
+
+async function loadProgress(){
+  try{
+    const res = await window.storage.get('explored-provinces', false);
+    if(res && res.value){
+      visitedOrder = JSON.parse(res.value);
+      visitedOrder.forEach(id => {
+        document.querySelector(`.marker[data-id="${id}"]`)?.classList.add('explored');
+      });
+      updateProgress();
+      drawTrail();
+    }
+  } catch(err){
+    // no saved progress yet — that's fine
+  }
+}
+
+document.getElementById('reset-btn').addEventListener('click', async () => {
+  visitedOrder = [];
+  document.querySelectorAll('.marker').forEach(m => m.classList.remove('explored'));
+  updateProgress();
+  drawTrail();
+  try{ await window.storage.delete('explored-provinces', false); } catch(err){}
+  if(activeId) selectProvince(activeId);
+});
+
+buildMarkers();
+loadProgress();
+</script>
+</body>
+</html>
