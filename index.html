@@ -1340,7 +1340,7 @@ function buildTimeline(){
     bar.style.height = `${Math.max(2, 62*yearsOf(d)/longest)}px`;
     const button = el('button', {type:'button', 'data-id':d.id, class: d.divided ? 'divided' : '', 'aria-pressed':'false',
       'aria-label':`${d.en}, ${d.dates}`, onclick:() => openDynasty(d.id)},
-      bar, el('span', {class:'t-name'}, d.short || d.en), el('span', {class:'t-years'}, d.dates.replace('–', '–\u200b')));
+      bar, el('span', {class:'t-name'}, d.short || d.en), el('span', {class:'t-years'}, d.dates.replace(/ /g, '\u00a0').replace('–', '–\u200b')));
     document.getElementById('timeline').append(el('li', {}, button));
   });
 }
