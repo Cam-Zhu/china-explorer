@@ -180,6 +180,60 @@
   .explore-btn.done:hover{background:var(--seal-bright);}
 
   footer{margin-top:1.6rem;font-size:0.7rem;color:var(--muted-dim);text-align:center;}
+
+  /* ---- Map tools: shown on phones and touch screens ---- */
+  .map-stage{position:relative;}
+  .region-picker,.zoom-controls{display:none;}
+  .region-picker select{
+    width:100%;min-height:48px;padding:0 0.75rem;border-radius:2px;
+    border:1px solid var(--gold-soft);background:var(--panel);color:var(--cream);
+    font-family:'Inter',sans-serif;font-size:1rem;
+  }
+  .zoom-controls{position:absolute;left:0.5rem;bottom:0.5rem;gap:0.4rem;}
+  .zoom-controls button{
+    width:44px;height:44px;padding:0;border-radius:2px;cursor:pointer;
+    border:1px solid var(--gold-soft);background:var(--paper);color:var(--gold);
+    font-family:'Inter',sans-serif;font-size:1.3rem;line-height:1;touch-action:manipulation;
+  }
+  .zoom-controls button:disabled{opacity:0.4;cursor:default;}
+  #map{touch-action:pan-y;}
+  #map.zoomed{touch-action:none;}
+
+  @media (max-width:840px), (hover:none){
+    .hover-readout{display:none;}
+    .region-picker{display:block;margin-bottom:0.6rem;}
+    .zoom-controls{display:flex;}
+    .compass{display:none;}
+    .explore-btn{min-height:48px;font-size:1rem;}
+    .reset-link{min-height:44px;margin-top:0;font-size:0.85rem;}
+  }
+
+  @media (max-width:840px){
+    .app{display:flex;flex-direction:column;padding:1.25rem 1rem 2rem;}
+    header{flex-wrap:nowrap;align-items:flex-start;padding-bottom:0.75rem;margin-bottom:0.75rem;}
+    .title-block .eyebrow{display:none;}
+    .progress-block{flex:none;}
+    .progress-count{white-space:nowrap;}
+    .progress-label{font-size:0.75rem;}
+
+    /* map runs edge to edge, details follow directly under it */
+    main{display:flex;flex-direction:column;align-items:stretch;gap:0;}
+    .map-wrap{display:contents;}
+    .region-picker{order:1;scroll-margin-top:0.6rem;}
+    .map-stage{
+      order:2;margin:0 -1rem;background:var(--panel);
+      border-top:1px solid var(--panel-edge);border-bottom:1px solid var(--panel-edge);
+    }
+    .panel{order:3;margin-top:0.75rem;}
+    .map-caption{order:4;margin-top:1rem;font-size:0.75rem;color:var(--muted);}
+    .legend{order:2;margin:1rem 0 0;gap:0.6rem 1rem;font-size:0.8rem;}
+    footer{order:3;font-size:0.8rem;color:var(--muted);}
+
+    .panel-eyebrow,.panel-empty .eyebrow,.fact-label{font-size:0.75rem;}
+    .panel .capital{font-size:0.95rem;}
+    .fact-text{font-size:1rem;}
+    .fact-note{font-size:0.9rem;}
+  }
 </style>
 </head>
 <body>
@@ -213,6 +267,12 @@
         <span class="hover-name empty" id="hover-name">move over a region</span>
         <span class="hover-zh" id="hover-zh"></span>
       </div>
+      <div class="region-picker">
+        <select id="region-select" aria-label="Choose a region">
+          <option value="">Choose a region…</option>
+        </select>
+      </div>
+      <div class="map-stage">
       <svg viewBox="0 0 1000 580" id="map">
         <g class="compass" transform="translate(908,64)">
           <circle class="ring" r="26"/>
@@ -223,13 +283,18 @@
         <polyline id="journey-trail" class="journey-trail" points=""></polyline>
         <g id="markers"></g>
       </svg>
-      <div class="map-caption">outlines from public cartographic boundary data, simplified for the browser · distant South China Sea reef claims cropped for framing · Taiwan shown per PRC administrative convention, see note on click</div>
+      <div class="zoom-controls">
+        <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+        <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+      </div>
+      </div>
+      <div class="map-caption">outlines from public cartographic boundary data, simplified for the browser · distant South China Sea reef claims cropped for framing · Taiwan shown per PRC administrative convention, see note on Taiwan</div>
     </div>
 
     <div class="panel" id="panel">
       <div class="panel-empty" id="panel-empty">
         <span class="eyebrow">Start here</span>
-        Click any region on the map. The small mark at its center shows its administrative type — a dot for provinces, a square for municipalities, a triangle for autonomous regions, a tiny dot for the two special administrative regions.
+        Tap or click any region on the map. The small mark at its center shows its administrative type — a dot for provinces, a square for municipalities, a triangle for autonomous regions, a tiny dot for the two special administrative regions.
         <br><br>
         Each stop gives you a capital, a climate note, a signature dish, a cultural note, and something worth knowing. Mark it explored and a trail traces the order you learned them in.
       </div>
@@ -836,7 +901,7 @@ function buildMarkers(){
     tg.appendChild(typeMarkerShape(p.type));
     g.appendChild(tg);
 
-    function open(){ selectProvince(p.id); }
+    function open(){ openRegion(p.id); }
     g.addEventListener('click', open);
     g.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(); }});
 
@@ -863,6 +928,7 @@ function buildMarkers(){
 function selectProvince(id){
   activeId = id;
   document.querySelectorAll('.marker').forEach(m => m.classList.toggle('active', m.dataset.id===id));
+  document.getElementById('region-select').value = id;
   const p = PROVINCES.find(x => x.id===id);
   document.getElementById('panel-empty').style.display = 'none';
   const content = document.getElementById('panel-content');
@@ -913,17 +979,17 @@ function drawTrail(){
   trail.setAttribute('points', pts);
 }
 
-async function saveProgress(){
+function saveProgress(){
   try{
-    await window.storage.set('explored-provinces', JSON.stringify(visitedOrder), false);
+    localStorage.setItem('explored-provinces', JSON.stringify(visitedOrder));
   } catch(err){ console.error('Could not save progress', err); }
 }
 
-async function loadProgress(){
+function loadProgress(){
   try{
-    const res = await window.storage.get('explored-provinces', false);
-    if(res && res.value){
-      visitedOrder = JSON.parse(res.value);
+    const saved = JSON.parse(localStorage.getItem('explored-provinces'));
+    if(Array.isArray(saved)){
+      visitedOrder = saved.filter(id => PROVINCES.some(p => p.id===id));
       visitedOrder.forEach(id => {
         document.querySelector(`.marker[data-id="${id}"]`)?.classList.add('explored');
       });
@@ -935,16 +1001,143 @@ async function loadProgress(){
   }
 }
 
-document.getElementById('reset-btn').addEventListener('click', async () => {
+document.getElementById('reset-btn').addEventListener('click', () => {
   visitedOrder = [];
   document.querySelectorAll('.marker').forEach(m => m.classList.remove('explored'));
   updateProgress();
   drawTrail();
-  try{ await window.storage.delete('explored-provinces', false); } catch(err){}
+  try{ localStorage.removeItem('explored-provinces'); } catch(err){}
   if(activeId) selectProvince(activeId);
 });
 
+// ---- Opening a region: on narrow screens, bring the map and details into view ----
+const narrow = window.matchMedia('(max-width:840px)');
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+function openRegion(id){
+  selectProvince(id);
+  if(narrow.matches){
+    document.querySelector('.region-picker').scrollIntoView({behavior: calm.matches ? 'auto' : 'smooth', block:'start'});
+  }
+}
+
+// ---- Region dropdown, grouped by area ----
+function buildPicker(){
+  const select = document.getElementById('region-select');
+  const groups = {};
+  PROVINCES.forEach(p => {
+    if(!groups[p.region]){
+      groups[p.region] = document.createElement('optgroup');
+      groups[p.region].label = p.region;
+      select.appendChild(groups[p.region]);
+    }
+    groups[p.region].appendChild(new Option(`${p.en} ${p.zh}`, p.id));
+  });
+  select.addEventListener('change', () => {
+    if(!select.value) return;
+    zoomToIfSmall(select.value);
+    openRegion(select.value);
+  });
+}
+
+// ---- Zoom and pan (changes the SVG viewBox) ----
+const MAP_W = 1000, MAP_H = 580, MAX_ZOOM = 10;
+const TAP_REACH = 16; // px: how near a tap must be to count for a tiny region
+const map = document.getElementById('map');
+const view = {x:0, y:0, k:1};
+
+function applyView(){
+  view.k = Math.min(MAX_ZOOM, Math.max(1, view.k));
+  view.x = Math.min(MAP_W - MAP_W/view.k, Math.max(0, view.x));
+  view.y = Math.min(MAP_H - MAP_H/view.k, Math.max(0, view.y));
+  map.setAttribute('viewBox', `${view.x} ${view.y} ${MAP_W/view.k} ${MAP_H/view.k}`);
+  map.classList.toggle('zoomed', view.k > 1.01);
+  document.getElementById('zoom-out').disabled = view.k <= 1;
+  document.getElementById('zoom-in').disabled = view.k >= MAX_ZOOM;
+}
+function unitsPerPx(){ return MAP_W / view.k / map.getBoundingClientRect().width; }
+function toMap(clientX, clientY){
+  const r = map.getBoundingClientRect(), u = unitsPerPx();
+  return {x: view.x + (clientX - r.left)*u, y: view.y + (clientY - r.top)*u};
+}
+function centreOn(x, y, k){
+  view.k = Math.min(MAX_ZOOM, Math.max(1, k));
+  view.x = x - MAP_W/view.k/2;
+  view.y = y - MAP_H/view.k/2;
+  applyView();
+}
+function zoomBy(factor){
+  const p = activeId && PROVINCES.find(x => x.id===activeId);
+  const cx = view.x + MAP_W/view.k/2, cy = view.y + MAP_H/view.k/2;
+  // zooming in from the full map heads for the selected region
+  if(p && view.k===1 && factor>1) centreOn(p.x, p.y, factor);
+  else centreOn(cx, cy, view.k*factor);
+}
+function shapeSize(id){
+  const b = document.querySelector(`.marker[data-id="${id}"] .province-shape`).getBBox();
+  return Math.min(b.width, b.height);
+}
+function zoomToIfSmall(id){
+  const p = PROVINCES.find(x => x.id===id);
+  if(narrow.matches && shapeSize(id)/unitsPerPx() < 20) centreOn(p.x, p.y, Math.min(MAX_ZOOM, 90/shapeSize(id)));
+  else if(view.k > 1) centreOn(p.x, p.y, view.k);
+}
+
+const pointers = new Map();
+let dragged = false, lastPointerType = 'mouse';
+
+map.addEventListener('pointerdown', e => {
+  if(!pointers.size) dragged = false;
+  lastPointerType = e.pointerType;
+  pointers.set(e.pointerId, {x:e.clientX, y:e.clientY, startX:e.clientX, startY:e.clientY});
+});
+map.addEventListener('pointermove', e => {
+  const pt = pointers.get(e.pointerId);
+  if(!pt) return;
+  const all = [...pointers.values()];
+  if(all.length === 2){
+    const [a, b] = all;
+    const mid = () => [(a.x+b.x)/2, (a.y+b.y)/2];
+    const gap = () => Math.hypot(a.x-b.x, a.y-b.y) || 1;
+    const anchor = toMap(...mid()), before = gap();
+    pt.x = e.clientX; pt.y = e.clientY;
+    view.k = Math.min(MAX_ZOOM, Math.max(1, view.k * gap()/before));
+    const now = toMap(...mid());
+    view.x += anchor.x - now.x; view.y += anchor.y - now.y;
+    dragged = true;
+    applyView();
+  } else if(all.length === 1){
+    if(!dragged && Math.hypot(e.clientX-pt.startX, e.clientY-pt.startY) > 8){
+      dragged = true;
+      if(view.k > 1) map.setPointerCapture(e.pointerId);
+    }
+    if(dragged && view.k > 1){
+      const u = unitsPerPx();
+      view.x -= (e.clientX-pt.x)*u; view.y -= (e.clientY-pt.y)*u;
+      applyView();
+    }
+    pt.x = e.clientX; pt.y = e.clientY;
+  }
+});
+['pointerup','pointercancel'].forEach(t => window.addEventListener(t, e => pointers.delete(e.pointerId)));
+
+// Ignore the click that ends a drag. If the closest region is a tiny one, let a near miss still hit it.
+map.addEventListener('click', e => {
+  if(dragged){ dragged = false; e.stopPropagation(); return; }
+  if(lastPointerType === 'mouse') return;
+  const at = toMap(e.clientX, e.clientY), u = unitsPerPx();
+  const near = PROVINCES
+    .map(p => ({id:p.id, d:Math.hypot(p.x-at.x, p.y-at.y)/u}))
+    .sort((a,b) => a.d-b.d)[0];
+  if(near.d <= TAP_REACH && shapeSize(near.id)/u < 14){ e.stopPropagation(); openRegion(near.id); }
+}, true);
+
+document.getElementById('zoom-in').addEventListener('click', () => zoomBy(2));
+document.getElementById('zoom-out').addEventListener('click', () => zoomBy(0.5));
+
 buildMarkers();
+buildPicker();
+applyView();
 loadProgress();
 </script>
 </body>
